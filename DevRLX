@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - NEXT-GEN EXECUTIVE EDITION (LOCKED GLOBAL BTN IMG & CUSTOM BG)
+-- RLX HUB - NEXT-GEN EXECUTIVE EDITION (PUBLIC ASSETS & LIVE PRESETS)
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -38,14 +38,14 @@ local frameTransparencyPct = 20
 local bgImageTransparencyPct = 15
 local defaultFrameTransparency = frameTransparencyPct / 100
 
--- Locked Global Tab & Button Image (Tidak bisa diganti)
-local LOCKED_GLOBAL_BTN_IMAGE = "rbxassetid://72352861082124"
+-- Locked Global Tab, Button & Toggle Image (Public ID)
+local LOCKED_GLOBAL_BTN_IMAGE = "rbxassetid://78961022149265"
 
--- Daftar Pilihan Background Image milikmu
+-- Live Background Presets (Public IDs)
 local USER_BG_PRESETS = {
-	{ name = "BG Preset 1 (75367133912088)", id = "rbxassetid://75367133912088" },
-	{ name = "BG Preset 2 (112063574936602)", id = "rbxassetid://112063574936602" },
-	{ name = "BG Preset 3 (110842363022186)", id = "rbxassetid://110842363022186" },
+	{ name = "Live BG 1 • 71023565021240", id = "rbxassetid://71023565021240" },
+	{ name = "Live BG 2 • 112496571025380", id = "rbxassetid://112496571025380" },
+	{ name = "Live BG 3 • 114557874881878", id = "rbxassetid://114557874881878" },
 }
 
 local currentBgImage = USER_BG_PRESETS[1].id
@@ -91,6 +91,75 @@ local function formatTimeMMSS(sec)
 	local m = math.floor(total / 60)
 	local s = total % 60
 	return string.format("%02d:%02d", m, s)
+end
+
+-- ====================================================================
+-- SMOOTH NO-BUG DRAG HELPER (MOUSE + TOUCH)
+-- ====================================================================
+local activeDragCount = 0
+local function makeSmoothDraggable(dragHandle, targetFrame, onDragChanged)
+	local dragging = false
+	local dragInput = nil
+	local dragStartPos = Vector2.zero
+	local startFramePos = UDim2.new(0.5, 0, 0.5, 0)
+
+	local function updatePosition(input)
+		if not dragging or not targetFrame or not targetFrame.Parent then return end
+		local delta = input.Position - Vector3.new(dragStartPos.X, dragStartPos.Y, 0)
+		local newX = startFramePos.X.Offset + delta.X
+		local newY = startFramePos.Y.Offset + delta.Y
+
+		local cam = getCam()
+		local vw = cam and cam.ViewportSize.X or 1280
+		local vh = cam and cam.ViewportSize.Y or 720
+		local fw = targetFrame.AbsoluteSize.X
+		local fh = targetFrame.AbsoluteSize.Y
+
+		local minX = (fw * targetFrame.AnchorPoint.X) - (fw * 0.75)
+		local maxX = vw - (fw * (1 - targetFrame.AnchorPoint.X)) + (fw * 0.75)
+		local minY = (fh * targetFrame.AnchorPoint.Y) - (fh * 0.65)
+		local maxY = vh - (fh * (1 - targetFrame.AnchorPoint.Y)) + (fh * 0.65)
+
+		newX = math.clamp(newX, minX, maxX)
+		newY = math.clamp(newY, minY, maxY)
+
+		targetFrame.Position = UDim2.new(startFramePos.X.Scale, newX, startFramePos.Y.Scale, newY)
+		if onDragChanged then
+			onDragChanged(targetFrame.Position)
+		end
+	end
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			activeDragCount = activeDragCount + 1
+			dragInput = input
+			dragStartPos = Vector2.new(input.Position.X, input.Position.Y)
+			startFramePos = targetFrame.Position
+
+			local connEnded
+			connEnded = input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					activeDragCount = math.max(0, activeDragCount - 1)
+					dragInput = nil
+					if connEnded then connEnded:Disconnect() end
+				end
+			end)
+		end
+	end)
+
+	dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	U.InputChanged:Connect(function(input)
+		if dragging and input == dragInput then
+			updatePosition(input)
+		end
+	end)
 end
 
 -- 360-DEGREE TWEEN GRADIENT HELPER
@@ -140,10 +209,11 @@ local function sL(u)
 	end)
 end
 
--- LUXURY COLOR FRAME & LOCKED GLOBAL BUTTON IMAGE SYSTEM
+-- LUXURY COLOR FRAME & LOCKED GLOBAL BUTTON / TOGGLE / ICON IMAGE SYSTEM
 local accentColorFrames = {}
 local themeStrokes = {}
 local imageButtonsRegistry = {}
+local imageIconsRegistry = {}
 local responsiveFrames = {}
 
 local function registerResponsiveFrame(frameObj, baseTrans)
@@ -154,8 +224,16 @@ local function applyLockedBtnImage(btn)
 	if not btn or not btn:IsA("ImageButton") then return end
 	btn.Image = LOCKED_GLOBAL_BTN_IMAGE
 	btn.ImageColor3 = Color3.fromRGB(255, 255, 255)
-	btn.ImageTransparency = 0.08
+	btn.ImageTransparency = 0
 	btn.ScaleType = Enum.ScaleType.Stretch
+end
+
+local function applyLockedIconImage(imgObj)
+	if not imgObj or not imgObj:IsA("ImageLabel") then return end
+	imgObj.Image = LOCKED_GLOBAL_BTN_IMAGE
+	imgObj.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	imgObj.ImageTransparency = 0
+	imgObj.ScaleType = Enum.ScaleType.Fit
 end
 
 local function registerGlobalImageButton(btn)
@@ -165,11 +243,33 @@ local function registerGlobalImageButton(btn)
 	end
 end
 
-local function addLuxuryColorFrame(parent, width, height)
+local function attachButtonIconImage(parentBtn)
+	if not parentBtn then return nil end
+	local icon = Instance.new("ImageLabel", parentBtn)
+	icon.Name = "TabBtnIconImage"
+	icon.Size = UDim2.new(0, 16, 0, 16)
+	icon.Position = UDim2.new(0, 12, 0.5, -8)
+	icon.BackgroundTransparency = 1
+	icon.ZIndex = (parentBtn.ZIndex or 15) + 2
+	applyLockedIconImage(icon)
+	table.insert(imageIconsRegistry, icon)
+	return icon
+end
+
+local function refreshAllLockedImages()
+	for _, btn in ipairs(imageButtonsRegistry) do
+		if btn and btn.Parent then applyLockedBtnImage(btn) end
+	end
+	for _, ic in ipairs(imageIconsRegistry) do
+		if ic and ic.Parent then applyLockedIconImage(ic) end
+	end
+end
+
+local function addLuxuryColorFrame(parent, width, height, xOffset)
 	local frameAccent = Instance.new("Frame", parent)
 	frameAccent.Name = "LuxuryColorFrame"
 	frameAccent.Size = UDim2.new(0, width or 4, height or 0.72, 0)
-	frameAccent.Position = UDim2.new(0, 6, (1 - (height or 0.72)) * 0.5, 0)
+	frameAccent.Position = UDim2.new(0, xOffset or 6, (1 - (height or 0.72)) * 0.5, 0)
 	frameAccent.BackgroundColor3 = currentAccentGreen
 	frameAccent.BorderSizePixel = 0
 	Instance.new("UICorner", frameAccent).CornerRadius = UDim.new(1, 0)
@@ -180,7 +280,7 @@ end
 
 local function addAdvancedHoverEffect(btn, useColorFrame)
 	if useColorFrame ~= false then
-		addLuxuryColorFrame(btn, 4, 0.68)
+		addLuxuryColorFrame(btn, 4, 0.68, 6)
 	end
 	registerGlobalImageButton(btn)
 
@@ -268,7 +368,7 @@ local function ShowNotif(title, message)
 		NotifBox.ClipsDescendants = true
 		Instance.new("UICorner", NotifBox).CornerRadius = UDim.new(0, 8)
 
-		addLuxuryColorFrame(NotifBox, 4, 0.72)
+		addLuxuryColorFrame(NotifBox, 4, 0.72, 6)
 
 		local nStroke = Instance.new("UIStroke", NotifBox)
 		nStroke.Thickness = 1.3
@@ -316,7 +416,7 @@ local function ShowNotif(title, message)
 end
 
 -- ====================================================================
--- MAIN HUB INTERFACE (GLASSY TRANSPARENT + USER BG IMAGE + 360 GRADIENT)
+-- MAIN HUB INTERFACE (GLASSY TRANSPARENT + LIVE USER BG + 360 GRADIENT)
 -- ====================================================================
 local M = Instance.new("Frame", SG)
 M.Name = "MainHubFrame"
@@ -341,7 +441,7 @@ BgImg.ZIndex = 11
 Instance.new("UICorner", BgImg).CornerRadius = UDim.new(0, 14)
 
 local hubScale = Instance.new("UIScale", M)
-hubScale.Scale = 0.9
+hubScale.Scale = 1
 
 local MS = Instance.new("UIStroke", M)
 MS.Thickness = 1.8
@@ -447,30 +547,36 @@ R.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- Top Luxury Toggle Button (Dengan Locked Global Tab Image)
+-- Top Luxury Toggle Button (Draggable + Locked Global Image + Icon Image)
 local Tg = Instance.new("ImageButton", SG)
 Tg.Name = "RLX_ToggleText"
 Tg.BackgroundColor3 = Color3.fromRGB(14, 58, 38)
-Tg.BackgroundTransparency = 0.14
+Tg.BackgroundTransparency = 0.25
 Tg.Image = LOCKED_GLOBAL_BTN_IMAGE
-Tg.Size = UDim2.new(0, 140, 0, 32)
+Tg.Size = UDim2.new(0, 158, 0, 34)
 Tg.AnchorPoint = Vector2.new(0.5, 0)
-Tg.Position = UDim2.new(0.5, 0, 0, 6)
+Tg.Position = UDim2.new(0.5, 0, 0, 8)
 Tg.Visible = true
 Tg.ZIndex = 20
 Instance.new("UICorner", Tg).CornerRadius = UDim.new(0, 8)
-addLuxuryColorFrame(Tg, 4, 0.65)
+addLuxuryColorFrame(Tg, 4, 0.65, 5)
 registerGlobalImageButton(Tg)
 
+local tgIcon = attachButtonIconImage(Tg)
+if tgIcon then
+	tgIcon.Position = UDim2.new(0, 13, 0.5, -8)
+end
+
 local tgLbl = Instance.new("TextLabel", Tg)
-tgLbl.Size = UDim2.new(1, -14, 1, 0)
-tgLbl.Position = UDim2.new(0, 10, 0, 0)
+tgLbl.Size = UDim2.new(1, -34, 1, 0)
+tgLbl.Position = UDim2.new(0, 31, 0, 0)
 tgLbl.BackgroundTransparency = 1
 tgLbl.RichText = true
 tgLbl.Text = "<b><font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>RLX</font> HUB</b>"
 tgLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 tgLbl.Font = Enum.Font.GothamBold
 tgLbl.TextSize = 12
+tgLbl.TextXAlignment = Enum.TextXAlignment.Left
 tgLbl.ZIndex = 21
 
 local tgStroke = Instance.new("UIStroke", Tg)
@@ -480,25 +586,33 @@ table.insert(themeStrokes, tgStroke)
 attachGradient360(tgStroke, 2.5)
 attachGradient360(Tg, 3.0)
 
--- Header Bar
-local TB = Instance.new("TextLabel", M)
-TB.Size = UDim2.new(1, -230, 0, 40)
-TB.Position = UDim2.new(0, 185, 0, 0)
+-- Drag Handle Header di dalam MainHubFrame
+local DragHeader = Instance.new("Frame", M)
+DragHeader.Name = "DragHeader"
+DragHeader.Size = UDim2.new(1, -44, 0, 38)
+DragHeader.Position = UDim2.new(0, 0, 0, 0)
+DragHeader.BackgroundTransparency = 1
+DragHeader.Active = true
+DragHeader.ZIndex = 19
+
+local TB = Instance.new("TextLabel", DragHeader)
+TB.Size = UDim2.new(1, -185, 1, 0)
+TB.Position = UDim2.new(0, 175, 0, 0)
 TB.BackgroundTransparency = 1
 TB.RichText = true
-TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE GLASS EDITION</i></font>"
+TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>DRAG &amp; AUTO-RESPONSIVE</i></font>"
 TB.TextColor3 = Color3.fromRGB(255, 255, 255)
 TB.Font = Enum.Font.GothamBold
-TB.TextSize = 12
+TB.TextSize = 11
 TB.TextXAlignment = Enum.TextXAlignment.Left
 TB.TextTruncate = Enum.TextTruncate.AtEnd
-TB.ZIndex = 15
+TB.ZIndex = 19
 
 -- Tombol Close "X" Saja
 local CB = Instance.new("TextButton", M)
 CB.Name = "CloseButtonX"
-CB.Size = UDim2.new(0, 30, 0, 30)
-CB.Position = UDim2.new(1, -36, 0, 5)
+CB.Size = UDim2.new(0, 32, 0, 32)
+CB.Position = UDim2.new(1, -38, 0, 4)
 CB.BackgroundTransparency = 1
 CB.BorderSizePixel = 0
 CB.RichText = false
@@ -506,7 +620,7 @@ CB.Text = "X"
 CB.TextColor3 = currentThemeColor
 CB.TextSize = 16
 CB.Font = Enum.Font.GothamBold
-CB.ZIndex = 20
+CB.ZIndex = 22
 
 CB.MouseEnter:Connect(function()
 	TS:Create(CB, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -535,20 +649,21 @@ end
 
 local function setHubVisible(state)
 	isHubOpen = state
+	refreshAllLockedImages()
 	if isHubOpen then
 		M.Visible = true
-		hubScale.Scale = 0.88
-		TS:Create(hubScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		hubScale.Scale = 0.92
+		TS:Create(hubScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Scale = 1
 		}):Play()
-		TS:Create(M, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		TS:Create(M, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 			BackgroundTransparency = defaultFrameTransparency
 		}):Play()
 	else
-		local closeTween = TS:Create(hubScale, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-			Scale = 0.88
+		local closeTween = TS:Create(hubScale, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Scale = 0.92
 		})
-		TS:Create(M, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+		TS:Create(M, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
 			BackgroundTransparency = 0.5
 		}):Play()
 		closeTween:Play()
@@ -600,22 +715,34 @@ R.RenderStepped:Connect(function()
 	end
 end)
 
--- Responsive Auto-Scale for Mobile & PC
+-- Auto-Responsive Size & Clamp Position tanpa merusak posisi drag user
+local userMovedMainHub = false
 local function uL()
 	local cam = getCam()
 	local vw = cam and cam.ViewportSize.X or 800
-	if vw < 700 then
-		M.Size = UDim2.new(0, 490, 0, 296)
-	elseif vw < 950 then
-		M.Size = UDim2.new(0, 580, 0, 340)
+	local vh = cam and cam.ViewportSize.Y or 600
+
+	if vw < 650 then
+		M.Size = UDim2.new(0, math.clamp(vw - 24, 340, 480), 0, math.clamp(vh - 36, 230, 290))
+	elseif vw < 980 then
+		M.Size = UDim2.new(0, math.clamp(vw - 80, 480, 590), 0, math.clamp(vh - 60, 280, 345))
 	else
-		M.Size = UDim2.new(0, 690, 0, 410)
+		M.Size = UDim2.new(0, math.clamp(vw - 160, 590, 700), 0, math.clamp(vh - 80, 345, 415))
 	end
+
 	M.AnchorPoint = Vector2.new(0.5, 0.5)
-	M.Position = UDim2.new(0.5, 0, 0.5, 0)
+	if not userMovedMainHub then
+		M.Position = UDim2.new(0.5, 0, 0.5, 0)
+	end
 	applyResponsiveFrameTransparency()
 end
 uL()
+
+makeSmoothDraggable(DragHeader, M, function()
+	userMovedMainHub = true
+end)
+makeSmoothDraggable(Tg, Tg, nil)
+
 do
 	local cam = getCam()
 	if cam then
@@ -704,11 +831,12 @@ local function refreshTabVisuals()
 	for _, item in ipairs(tabButtons) do
 		local isSelected = (item.PageName == activeTabName)
 		applyLockedBtnImage(item.Button)
+		if item.Icon then applyLockedIconImage(item.Icon) end
 		if isSelected then
 			item.Label.Text = "<font color='rgb(255,255,255)'><b>" .. item.RawTitle .. "</b></font>"
 			TS:Create(item.Button, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentTabActiveBg,
-				BackgroundTransparency = 0.22
+				BackgroundTransparency = 0.25
 			}):Play()
 			TS:Create(item.ColorBar, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentThemeColor,
@@ -722,7 +850,7 @@ local function refreshTabVisuals()
 			item.Label.Text = "<font color='rgb(205,235,220)'><b>" .. item.RawTitle .. "</b></font>"
 			TS:Create(item.Button, TweenInfo.new(0.2), {
 				BackgroundColor3 = Color3.fromRGB(14, 46, 31),
-				BackgroundTransparency = 0.34
+				BackgroundTransparency = 0.35
 			}):Play()
 			TS:Create(item.ColorBar, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentThemeColor,
@@ -740,33 +868,41 @@ local function cTb(t, n)
 	local b = Instance.new("ImageButton", Sb)
 	b.Size = UDim2.new(0.92, 0, 0, 31)
 	b.BackgroundColor3 = Color3.fromRGB(14, 46, 31)
-	b.BackgroundTransparency = 0.34
+	b.BackgroundTransparency = 0.35
 	b.Image = LOCKED_GLOBAL_BTN_IMAGE
 	b.BorderSizePixel = 0
 	b.ZIndex = 15
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	registerGlobalImageButton(b)
 
+	local colorBar = Instance.new("Frame", b)
+	colorBar.Name = "TabColorFrame"
+	colorBar.Size = UDim2.new(0, 3, 0.68, 0)
+	colorBar.Position = UDim2.new(0, 4, 0.16, 0)
+	colorBar.BackgroundColor3 = currentThemeColor
+	colorBar.BackgroundTransparency = 0.45
+	colorBar.BorderSizePixel = 0
+	colorBar.ZIndex = 17
+	Instance.new("UICorner", colorBar).CornerRadius = UDim.new(1, 0)
+
+	local tabIcon = attachButtonIconImage(b)
+	if tabIcon then
+		tabIcon.Size = UDim2.new(0, 14, 0, 14)
+		tabIcon.Position = UDim2.new(0, 10, 0.5, -7)
+	end
+
 	local lbl = Instance.new("TextLabel", b)
-	lbl.Size = UDim2.new(1, -14, 1, 0)
-	lbl.Position = UDim2.new(0, 12, 0, 0)
+	lbl.Size = UDim2.new(1, -28, 1, 0)
+	lbl.Position = UDim2.new(0, 26, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(205,235,220)'><b>" .. t .. "</b></font>"
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 10
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.ZIndex = 16
-
-	local colorBar = Instance.new("Frame", b)
-	colorBar.Name = "TabColorFrame"
-	colorBar.Size = UDim2.new(0, 4, 0.68, 0)
-	colorBar.Position = UDim2.new(0, 5, 0.16, 0)
-	colorBar.BackgroundColor3 = currentThemeColor
-	colorBar.BackgroundTransparency = 0.45
-	colorBar.BorderSizePixel = 0
-	colorBar.ZIndex = 17
-	Instance.new("UICorner", colorBar).CornerRadius = UDim.new(1, 0)
 
 	local stroke = Instance.new("UIStroke", b)
 	stroke.Thickness = 1
@@ -783,17 +919,19 @@ local function cTb(t, n)
 			TS:Create(colorBar, TweenInfo.new(0.2), { BackgroundTransparency = 0.1 }):Play()
 		end
 		applyLockedBtnImage(b)
+		if tabIcon then applyLockedIconImage(tabIcon) end
 	end)
 
 	b.MouseLeave:Connect(function()
 		if activeTabName ~= n then
 			TS:Create(b, TweenInfo.new(0.2), {
 				BackgroundColor3 = Color3.fromRGB(14, 46, 31),
-				BackgroundTransparency = 0.34
+				BackgroundTransparency = 0.35
 			}):Play()
 			TS:Create(colorBar, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
 		end
 		applyLockedBtnImage(b)
+		if tabIcon then applyLockedIconImage(tabIcon) end
 	end)
 
 	b.MouseButton1Click:Connect(function()
@@ -808,6 +946,7 @@ local function cTb(t, n)
 	table.insert(tabButtons, {
 		Button = b,
 		Label = lbl,
+		Icon = tabIcon,
 		PageName = n,
 		RawTitle = t,
 		ColorBar = colorBar,
@@ -840,15 +979,22 @@ local function sBt(parent, text, callback)
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	registerResponsiveFrame(b, 0.16)
 
+	local btnIcon = attachButtonIconImage(b)
+	if btnIcon then
+		btnIcon.Size = UDim2.new(0, 14, 0, 14)
+		btnIcon.Position = UDim2.new(0, 13, 0.5, -7)
+	end
+
 	local lbl = Instance.new("TextLabel", b)
-	lbl.Size = UDim2.new(1, -22, 1, 0)
-	lbl.Position = UDim2.new(0, 16, 0, 0)
+	lbl.Size = UDim2.new(1, -34, 1, 0)
+	lbl.Position = UDim2.new(0, 30, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(245,255,250)'><b>" .. text .. "</b></font>"
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 11
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.ZIndex = 16
 
@@ -868,7 +1014,7 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	holder.BackgroundTransparency = 0.18
 	holder.ZIndex = 15
 	Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 6)
-	addLuxuryColorFrame(holder, 4, 0.7)
+	addLuxuryColorFrame(holder, 4, 0.7, 6)
 	registerResponsiveFrame(holder, 0.18)
 
 	local curVal = defaultVal or minVal
@@ -943,7 +1089,7 @@ Pr.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 Pr.BackgroundTransparency = 0.18
 Pr.ZIndex = 15
 Instance.new("UICorner", Pr).CornerRadius = UDim.new(0, 8)
-addLuxuryColorFrame(Pr, 4, 0.78)
+addLuxuryColorFrame(Pr, 4, 0.78, 6)
 registerResponsiveFrame(Pr, 0.18)
 local pSt = Instance.new("UIStroke", Pr)
 pSt.Thickness = 1.2
@@ -1011,7 +1157,7 @@ sInfo.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 sInfo.BackgroundTransparency = 0.18
 sInfo.ZIndex = 15
 Instance.new("UICorner", sInfo).CornerRadius = UDim.new(0, 8)
-addLuxuryColorFrame(sInfo, 4, 0.72)
+addLuxuryColorFrame(sInfo, 4, 0.72, 6)
 registerResponsiveFrame(sInfo, 0.18)
 local siSt = Instance.new("UIStroke", sInfo)
 siSt.Thickness = 1
@@ -1050,8 +1196,9 @@ dT.BackgroundTransparency = 0.12
 dT.Image = LOCKED_GLOBAL_BTN_IMAGE
 dT.ZIndex = 15
 Instance.new("UICorner", dT).CornerRadius = UDim.new(0, 6)
-addLuxuryColorFrame(dT, 4, 0.68)
+addLuxuryColorFrame(dT, 4, 0.68, 6)
 registerGlobalImageButton(dT)
+attachButtonIconImage(dT)
 local dtStroke = Instance.new("UIStroke", dT)
 dtStroke.Thickness = 1.2
 dtStroke.Color = currentThemeColor
@@ -1059,7 +1206,8 @@ table.insert(themeStrokes, dtStroke)
 attachGradient360(dtStroke, 3.0)
 
 local dTLbl = Instance.new("TextLabel", dT)
-dTLbl.Size = UDim2.new(1, 0, 1, 0)
+dTLbl.Size = UDim2.new(1, -34, 1, 0)
+dTLbl.Position = UDim2.new(0, 32, 0, 0)
 dTLbl.BackgroundTransparency = 1
 dTLbl.RichText = true
 dTLbl.Text = "<font color='rgb(255,255,255)'><b>COPY DISCORD LINK</b></font>"
@@ -1084,7 +1232,7 @@ local function aR(t)
 	row.BackgroundTransparency = 0.18
 	row.ZIndex = 15
 	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
-	addLuxuryColorFrame(row, 3, 0.65)
+	addLuxuryColorFrame(row, 3, 0.65, 6)
 	registerResponsiveFrame(row, 0.18)
 
 	local l = Instance.new("TextLabel", row)
@@ -1124,7 +1272,7 @@ sB.TextColor3 = Color3.fromRGB(255, 255, 255)
 sB.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
 sB.ZIndex = 15
 Instance.new("UICorner", sB).CornerRadius = UDim.new(0, 6)
-addLuxuryColorFrame(sB, 4, 0.65)
+addLuxuryColorFrame(sB, 4, 0.65, 6)
 registerResponsiveFrame(sB, 0.18)
 
 local sSt = Instance.new("UIStroke", sB)
@@ -1145,15 +1293,22 @@ local function aBt(pg, t, u)
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	registerResponsiveFrame(b, 0.16)
 
+	local btnIcon = attachButtonIconImage(b)
+	if btnIcon then
+		btnIcon.Size = UDim2.new(0, 14, 0, 14)
+		btnIcon.Position = UDim2.new(0, 13, 0.5, -7)
+	end
+
 	local lbl = Instance.new("TextLabel", b)
-	lbl.Size = UDim2.new(1, -22, 1, 0)
-	lbl.Position = UDim2.new(0, 16, 0, 0)
+	lbl.Size = UDim2.new(1, -34, 1, 0)
+	lbl.Position = UDim2.new(0, 30, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(245,255,250)'><b>" .. t .. "</b></font>"
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 11
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.ZIndex = 16
 
@@ -1261,7 +1416,7 @@ nowPlayingCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 nowPlayingCard.BackgroundTransparency = 0.18
 nowPlayingCard.ZIndex = 15
 Instance.new("UICorner", nowPlayingCard).CornerRadius = UDim.new(0, 6)
-addLuxuryColorFrame(nowPlayingCard, 4, 0.72)
+addLuxuryColorFrame(nowPlayingCard, 4, 0.72, 6)
 registerResponsiveFrame(nowPlayingCard, 0.18)
 
 local nowPlayingLbl = Instance.new("TextLabel", nowPlayingCard)
@@ -1543,14 +1698,21 @@ for idx, tr in ipairs(MUSIC_TRACKS) do
 	Instance.new("UICorner", playTrBtn).CornerRadius = UDim.new(0, 6)
 	registerGlobalImageButton(playTrBtn)
 
+	local playIcon = attachButtonIconImage(playTrBtn)
+	if playIcon then
+		playIcon.Size = UDim2.new(0, 12, 0, 12)
+		playIcon.Position = UDim2.new(0, 8, 0.5, -6)
+	end
+
 	local playLbl = Instance.new("TextLabel", playTrBtn)
-	playLbl.Size = UDim2.new(1, -12, 1, 0)
-	playLbl.Position = UDim2.new(0, 8, 0, 0)
+	playLbl.Size = UDim2.new(1, -26, 1, 0)
+	playLbl.Position = UDim2.new(0, 24, 0, 0)
 	playLbl.BackgroundTransparency = 1
 	playLbl.Text = tr.title
 	playLbl.TextColor3 = Color3.fromRGB(245, 255, 250)
 	playLbl.Font = Enum.Font.GothamBold
 	playLbl.TextSize = 10
+	playLbl.TextXAlignment = Enum.TextXAlignment.Left
 	playLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	playLbl.ZIndex = 17
 
@@ -1965,7 +2127,7 @@ L.CharacterAdded:Connect(function()
 end)
 
 -- ====================================================================
--- BG & BTN IMG TAB (PILIHAN BG KAMU + LOCKED GLOBAL TAB BUTTON IMG)
+-- BG & BTN IMG TAB (LIVE PRESETS + AUTO DETECT PREVIEW + GLOBAL BTN IMG)
 -- ====================================================================
 local subSwitchBar = Instance.new("Frame", uiImgP)
 subSwitchBar.Size = UDim2.new(0.95, 0, 0, 34)
@@ -1984,7 +2146,7 @@ registerGlobalImageButton(btnSubImgPrev)
 local btnSubImgPrevLbl = Instance.new("TextLabel", btnSubImgPrev)
 btnSubImgPrevLbl.Size = UDim2.new(1, 0, 1, 0)
 btnSubImgPrevLbl.BackgroundTransparency = 1
-btnSubImgPrevLbl.Text = "IMAGE & PREVIEW"
+btnSubImgPrevLbl.Text = "LIVE BG & PREVIEW"
 btnSubImgPrevLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 btnSubImgPrevLbl.Font = Enum.Font.GothamBold
 btnSubImgPrevLbl.TextSize = 10
@@ -2058,19 +2220,19 @@ cSl(imgPreviewSection, "BG Image Transparansi (%)", 0, 90, bgImageTransparencyPc
 	end
 end, "%")
 
--- Auto Preview Card
+-- Auto Preview Card (Live BG & Global Tab/Btn/Toggle Image)
 local autoPrevCard = Instance.new("Frame", imgPreviewSection)
-autoPrevCard.Size = UDim2.new(1, 0, 0, 74)
+autoPrevCard.Size = UDim2.new(1, 0, 0, 82)
 autoPrevCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 autoPrevCard.BackgroundTransparency = 0.18
 autoPrevCard.ZIndex = 15
 Instance.new("UICorner", autoPrevCard).CornerRadius = UDim.new(0, 8)
-addLuxuryColorFrame(autoPrevCard, 4, 0.75)
+addLuxuryColorFrame(autoPrevCard, 4, 0.75, 6)
 registerResponsiveFrame(autoPrevCard, 0.18)
 
 local autoPrevThumb = Instance.new("ImageLabel", autoPrevCard)
-autoPrevThumb.Size = UDim2.new(0, 112, 0, 58)
-autoPrevThumb.Position = UDim2.new(0, 16, 0.5, -29)
+autoPrevThumb.Size = UDim2.new(0, 108, 0, 64)
+autoPrevThumb.Position = UDim2.new(0, 16, 0.5, -32)
 autoPrevThumb.BackgroundColor3 = Color3.fromRGB(22, 34, 28)
 autoPrevThumb.Image = currentBgImage
 autoPrevThumb.ScaleType = Enum.ScaleType.Crop
@@ -2078,11 +2240,11 @@ autoPrevThumb.ZIndex = 16
 Instance.new("UICorner", autoPrevThumb).CornerRadius = UDim.new(0, 6)
 
 local autoPrevStatus = Instance.new("TextLabel", autoPrevCard)
-autoPrevStatus.Size = UDim2.new(1, -142, 0, 20)
-autoPrevStatus.Position = UDim2.new(0, 136, 0, 12)
+autoPrevStatus.Size = UDim2.new(1, -138, 0, 18)
+autoPrevStatus.Position = UDim2.new(0, 132, 0, 10)
 autoPrevStatus.BackgroundTransparency = 1
 autoPrevStatus.RichText = true
-autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Active</font>"
+autoPrevStatus.Text = "<b>LIVE PREVIEW:</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Public Ready</font>"
 autoPrevStatus.TextColor3 = Color3.fromRGB(255, 255, 255)
 autoPrevStatus.Font = Enum.Font.GothamBold
 autoPrevStatus.TextSize = 10
@@ -2091,10 +2253,10 @@ autoPrevStatus.TextTruncate = Enum.TextTruncate.AtEnd
 autoPrevStatus.ZIndex = 16
 
 local autoPrevIdLbl = Instance.new("TextLabel", autoPrevCard)
-autoPrevIdLbl.Size = UDim2.new(1, -142, 0, 22)
-autoPrevIdLbl.Position = UDim2.new(0, 136, 0, 34)
+autoPrevIdLbl.Size = UDim2.new(1, -138, 0, 18)
+autoPrevIdLbl.Position = UDim2.new(0, 132, 0, 30)
 autoPrevIdLbl.BackgroundTransparency = 1
-autoPrevIdLbl.Text = currentBgImage
+autoPrevIdLbl.Text = "BG: " .. currentBgImage
 autoPrevIdLbl.TextColor3 = Color3.fromRGB(165, 205, 185)
 autoPrevIdLbl.Font = Enum.Font.GothamMedium
 autoPrevIdLbl.TextSize = 9
@@ -2102,22 +2264,34 @@ autoPrevIdLbl.TextXAlignment = Enum.TextXAlignment.Left
 autoPrevIdLbl.TextTruncate = Enum.TextTruncate.AtEnd
 autoPrevIdLbl.ZIndex = 16
 
+local autoPrevBtnLbl = Instance.new("TextLabel", autoPrevCard)
+autoPrevBtnLbl.Size = UDim2.new(1, -138, 0, 18)
+autoPrevBtnLbl.Position = UDim2.new(0, 132, 0, 50)
+autoPrevBtnLbl.BackgroundTransparency = 1
+autoPrevBtnLbl.Text = "TAB/BTN/TOGGLE: " .. LOCKED_GLOBAL_BTN_IMAGE
+autoPrevBtnLbl.TextColor3 = Color3.fromRGB(145, 235, 190)
+autoPrevBtnLbl.Font = Enum.Font.GothamBold
+autoPrevBtnLbl.TextSize = 9
+autoPrevBtnLbl.TextXAlignment = Enum.TextXAlignment.Left
+autoPrevBtnLbl.TextTruncate = Enum.TextTruncate.AtEnd
+autoPrevBtnLbl.ZIndex = 16
+
 local function setBgImage(imgStr, labelDesc)
 	currentBgImage = imgStr or ""
 	BgImg.Image = currentBgImage
 	BgImg.ImageTransparency = (currentBgImage ~= "") and (bgImageTransparencyPct / 100) or 1
 	autoPrevThumb.Image = currentBgImage
 	if currentBgImage ~= "" then
-		autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Detected Ready</font>"
-		autoPrevIdLbl.Text = currentBgImage
+		autoPrevStatus.Text = "<b>LIVE PREVIEW:</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Public Ready</font>"
+		autoPrevIdLbl.Text = "BG: " .. currentBgImage
 	else
-		autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(180,220,200)'>Cleared</font>"
-		autoPrevIdLbl.Text = "No BG Image"
+		autoPrevStatus.Text = "<b>LIVE PREVIEW:</b> <font color='rgb(180,220,200)'>Cleared</font>"
+		autoPrevIdLbl.Text = "BG: None"
 	end
-	ShowNotif("BG Image", "BG: " .. tostring(labelDesc or "Updated"))
+	ShowNotif("Live BG", tostring(labelDesc or "Updated"))
 end
 
--- 3 Pilihan BG Milikmu
+-- 3 Live Preset BG Public (Klik langsung ganti live)
 for _, bgItem in ipairs(USER_BG_PRESETS) do
 	local bgChoiceBtn = Instance.new("ImageButton", imgPreviewSection)
 	bgChoiceBtn.Size = UDim2.new(1, 0, 0, 34)
@@ -2129,15 +2303,22 @@ for _, bgItem in ipairs(USER_BG_PRESETS) do
 	registerResponsiveFrame(bgChoiceBtn, 0.16)
 	addAdvancedHoverEffect(bgChoiceBtn, true)
 
+	local bgIcon = attachButtonIconImage(bgChoiceBtn)
+	if bgIcon then
+		bgIcon.Size = UDim2.new(0, 14, 0, 14)
+		bgIcon.Position = UDim2.new(0, 13, 0.5, -7)
+	end
+
 	local bgChoiceLbl = Instance.new("TextLabel", bgChoiceBtn)
-	bgChoiceLbl.Size = UDim2.new(1, -22, 1, 0)
-	bgChoiceLbl.Position = UDim2.new(0, 16, 0, 0)
+	bgChoiceLbl.Size = UDim2.new(1, -34, 1, 0)
+	bgChoiceLbl.Position = UDim2.new(0, 30, 0, 0)
 	bgChoiceLbl.BackgroundTransparency = 1
 	bgChoiceLbl.RichText = true
 	bgChoiceLbl.Text = "<font color='rgb(245,255,250)'><b>" .. bgItem.name .. "</b></font>"
 	bgChoiceLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	bgChoiceLbl.Font = Enum.Font.GothamBold
 	bgChoiceLbl.TextSize = 10
+	bgChoiceLbl.TextXAlignment = Enum.TextXAlignment.Left
 	bgChoiceLbl.ZIndex = 16
 
 	bgChoiceBtn.MouseButton1Click:Connect(function()
@@ -2146,7 +2327,7 @@ for _, bgItem in ipairs(USER_BG_PRESETS) do
 	end)
 end
 
--- Custom BG ID Row (Input + APPLY BG + CLEAR)
+-- Custom BG ID Row (Live Auto-Detect Preview + APPLY BG + CLEAR)
 local customBgRow = Instance.new("Frame", imgPreviewSection)
 customBgRow.Size = UDim2.new(1, 0, 0, 34)
 customBgRow.BackgroundTransparency = 1
@@ -2157,7 +2338,7 @@ customBgInput.Size = UDim2.new(0.56, -4, 1, 0)
 customBgInput.Position = UDim2.new(0, 0, 0, 0)
 customBgInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 customBgInput.BackgroundTransparency = 0.18
-customBgInput.PlaceholderText = "Custom BG Asset ID..."
+customBgInput.PlaceholderText = "Auto-Detect Custom BG ID..."
 customBgInput.Text = ""
 customBgInput.Font = Enum.Font.GothamMedium
 customBgInput.TextSize = 10
@@ -2206,19 +2387,22 @@ customBgInput:GetPropertyChangedSignal("Text"):Connect(function()
 	local norm = normalizeAssetId(customBgInput.Text)
 	if norm ~= "" then
 		autoPrevThumb.Image = norm
-		autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Detected Ready</font>"
-		autoPrevIdLbl.Text = norm
+		BgImg.Image = norm
+		BgImg.ImageTransparency = bgImageTransparencyPct / 100
+		currentBgImage = norm
+		autoPrevStatus.Text = "<b>LIVE PREVIEW:</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Live Detected</font>"
+		autoPrevIdLbl.Text = "BG: " .. norm
 	else
 		autoPrevThumb.Image = currentBgImage
-		autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(180,220,200)'>Active</font>"
-		autoPrevIdLbl.Text = (currentBgImage ~= "" and currentBgImage) or "No BG Image"
+		autoPrevStatus.Text = "<b>LIVE PREVIEW:</b> <font color='rgb(180,220,200)'>Active</font>"
+		autoPrevIdLbl.Text = "BG: " .. ((currentBgImage ~= "" and currentBgImage) or "None")
 	end
 end)
 
 applyBgBtn.MouseButton1Click:Connect(function()
 	Ck()
 	local norm = normalizeAssetId(customBgInput.Text)
-	if norm == "" then ShowNotif("BG Image", "Masukkan Custom BG ID dulu"); return end
+	if norm == "" then ShowNotif("Live BG", "Masukkan Custom BG ID dulu"); return end
 	setBgImage(norm, norm)
 end)
 
@@ -2294,7 +2478,7 @@ local function applyThemePalette(mainCol, accentCol, activeBg, hoverBg, themeNam
 
 	local rgbStr = toRgbStr(currentThemeColor)
 	tgLbl.Text = "<b><font color='rgb(" .. rgbStr .. ")'>RLX</font> HUB</b>"
-	TB.Text = "<font color='rgb(" .. rgbStr .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE GLASS EDITION</i></font>"
+	TB.Text = "<font color='rgb(" .. rgbStr .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>DRAG &amp; AUTO-RESPONSIVE</i></font>"
 	uT.Text = "<font color='rgb(195,225,210)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. rgbStr .. ")'><b>" .. L.Name .. "</b></font>"
 	nowPlayingLbl.TextColor3 = currentThemeColor
 	Sb.ScrollBarImageColor3 = currentThemeColor
@@ -2332,15 +2516,22 @@ for _, tp in ipairs(THEME_PRESETS) do
 	registerResponsiveFrame(qBtn, 0.16)
 	addAdvancedHoverEffect(qBtn, true)
 
+	local qIcon = attachButtonIconImage(qBtn)
+	if qIcon then
+		qIcon.Size = UDim2.new(0, 13, 0, 13)
+		qIcon.Position = UDim2.new(0, 13, 0.5, -6)
+	end
+
 	local qLbl = Instance.new("TextLabel", qBtn)
-	qLbl.Size = UDim2.new(1, -22, 1, 0)
-	qLbl.Position = UDim2.new(0, 16, 0, 0)
+	qLbl.Size = UDim2.new(1, -34, 1, 0)
+	qLbl.Position = UDim2.new(0, 30, 0, 0)
 	qLbl.BackgroundTransparency = 1
 	qLbl.RichText = true
 	qLbl.Text = "<font color='rgb(245,255,250)'><b>Theme: " .. tp.name .. "</b></font>"
 	qLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	qLbl.Font = Enum.Font.GothamBold
 	qLbl.TextSize = 10
+	qLbl.TextXAlignment = Enum.TextXAlignment.Left
 	qLbl.ZIndex = 16
 
 	qBtn.MouseButton1Click:Connect(function()
@@ -2370,3 +2561,4 @@ refreshTrackList()
 activeTabName = "Home"
 for k, v in pairs(Pgs) do v.Visible = (k == "Home") end
 refreshTabVisuals()
+refreshAllLockedImages()

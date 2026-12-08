@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - NEXT-GEN EXECUTIVE EDITION (CUSTOM BG & GLOBAL TAB IMG)
+-- RLX HUB - NEXT-GEN EXECUTIVE EDITION (LOCKED GLOBAL BTN IMG & CUSTOM BG)
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -38,10 +38,18 @@ local frameTransparencyPct = 20
 local bgImageTransparencyPct = 15
 local defaultFrameTransparency = frameTransparencyPct / 100
 
--- Hanya Asset ID dari kamu sendiri (tanpa BG preset bawaan)
-local currentBgImage = "75367133912088"
-local currentBtnImage = "72352861082124"
-local currentParticleTextureId = "99851851"
+-- Locked Global Tab & Button Image (Tidak bisa diganti)
+local LOCKED_GLOBAL_BTN_IMAGE = "rbxassetid://72352861082124"
+
+-- Daftar Pilihan Background Image milikmu
+local USER_BG_PRESETS = {
+	{ name = "BG Preset 1 (75367133912088)", id = "rbxassetid://75367133912088" },
+	{ name = "BG Preset 2 (112063574936602)", id = "rbxassetid://112063574936602" },
+	{ name = "BG Preset 3 (110842363022186)", id = "rbxassetid://110842363022186" },
+}
+
+local currentBgImage = USER_BG_PRESETS[1].id
+local currentParticleTextureId = ""
 
 -- Movement, Particle & Feature States
 local _WS = 16
@@ -132,7 +140,7 @@ local function sL(u)
 	end)
 end
 
--- LUXURY COLOR FRAME & GLOBAL BUTTON IMAGE SYSTEM
+-- LUXURY COLOR FRAME & LOCKED GLOBAL BUTTON IMAGE SYSTEM
 local accentColorFrames = {}
 local themeStrokes = {}
 local imageButtonsRegistry = {}
@@ -142,34 +150,18 @@ local function registerResponsiveFrame(frameObj, baseTrans)
 	table.insert(responsiveFrames, { frame = frameObj, base = baseTrans or 0.18 })
 end
 
-local function applyBtnImageToOne(btn)
+local function applyLockedBtnImage(btn)
 	if not btn or not btn:IsA("ImageButton") then return end
-	if currentBtnImage ~= "" then
-		btn.Image = currentBtnImage
-		btn.ImageColor3 = Color3.fromRGB(255, 255, 255)
-		btn.ImageTransparency = 0.1
-		btn.ScaleType = Enum.ScaleType.Stretch
-	else
-		btn.Image = "72352861082124"
-		btn.ImageTransparency = 0
-	end
-end
-
-local function applyBtnImageToAll()
-	for i = #imageButtonsRegistry, 1, -1 do
-		local b = imageButtonsRegistry[i]
-		if b and b.Parent then
-			applyBtnImageToOne(b)
-		else
-			table.remove(imageButtonsRegistry, i)
-		end
-	end
+	btn.Image = LOCKED_GLOBAL_BTN_IMAGE
+	btn.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	btn.ImageTransparency = 0.08
+	btn.ScaleType = Enum.ScaleType.Stretch
 end
 
 local function registerGlobalImageButton(btn)
 	if btn and btn:IsA("ImageButton") then
 		table.insert(imageButtonsRegistry, btn)
-		applyBtnImageToOne(btn)
+		applyLockedBtnImage(btn)
 	end
 end
 
@@ -212,7 +204,7 @@ local function addAdvancedHoverEffect(btn, useColorFrame)
 			Transparency = 0,
 			Color = currentThemeColor
 		}):Play()
-		applyBtnImageToOne(btn)
+		applyLockedBtnImage(btn)
 	end)
 
 	btn.MouseLeave:Connect(function()
@@ -226,7 +218,7 @@ local function addAdvancedHoverEffect(btn, useColorFrame)
 			Transparency = 0.55,
 			Color = currentThemeColor
 		}):Play()
-		applyBtnImageToOne(btn)
+		applyLockedBtnImage(btn)
 	end)
 
 	btn.MouseButton1Down:Connect(function()
@@ -324,7 +316,7 @@ local function ShowNotif(title, message)
 end
 
 -- ====================================================================
--- MAIN HUB INTERFACE (GLASSY TRANSPARENT + CUSTOM BG IMAGE + 360 GRADIENT)
+-- MAIN HUB INTERFACE (GLASSY TRANSPARENT + USER BG IMAGE + 360 GRADIENT)
 -- ====================================================================
 local M = Instance.new("Frame", SG)
 M.Name = "MainHubFrame"
@@ -342,8 +334,8 @@ local BgImg = Instance.new("ImageLabel", M)
 BgImg.Name = "HubBackgroundImage"
 BgImg.Size = UDim2.new(1, 0, 1, 0)
 BgImg.BackgroundTransparency = 1
-BgImg.Image = "75367133912088"
-BgImg.ImageTransparency = 1
+BgImg.Image = currentBgImage
+BgImg.ImageTransparency = bgImageTransparencyPct / 100
 BgImg.ScaleType = Enum.ScaleType.Crop
 BgImg.ZIndex = 11
 Instance.new("UICorner", BgImg).CornerRadius = UDim.new(0, 14)
@@ -455,12 +447,12 @@ R.RenderStepped:Connect(function(dt)
 	end
 end)
 
--- Top Luxury Toggle Button
+-- Top Luxury Toggle Button (Dengan Locked Global Tab Image)
 local Tg = Instance.new("ImageButton", SG)
 Tg.Name = "RLX_ToggleText"
 Tg.BackgroundColor3 = Color3.fromRGB(14, 58, 38)
 Tg.BackgroundTransparency = 0.14
-Tg.Image = ""
+Tg.Image = LOCKED_GLOBAL_BTN_IMAGE
 Tg.Size = UDim2.new(0, 140, 0, 32)
 Tg.AnchorPoint = Vector2.new(0.5, 0)
 Tg.Position = UDim2.new(0.5, 0, 0, 6)
@@ -711,12 +703,12 @@ local tabButtons = {}
 local function refreshTabVisuals()
 	for _, item in ipairs(tabButtons) do
 		local isSelected = (item.PageName == activeTabName)
-		applyBtnImageToOne(item.Button)
+		applyLockedBtnImage(item.Button)
 		if isSelected then
 			item.Label.Text = "<font color='rgb(255,255,255)'><b>" .. item.RawTitle .. "</b></font>"
 			TS:Create(item.Button, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentTabActiveBg,
-				BackgroundTransparency = (currentBtnImage ~= "") and 0.25 or 0.05
+				BackgroundTransparency = 0.22
 			}):Play()
 			TS:Create(item.ColorBar, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentThemeColor,
@@ -730,7 +722,7 @@ local function refreshTabVisuals()
 			item.Label.Text = "<font color='rgb(205,235,220)'><b>" .. item.RawTitle .. "</b></font>"
 			TS:Create(item.Button, TweenInfo.new(0.2), {
 				BackgroundColor3 = Color3.fromRGB(14, 46, 31),
-				BackgroundTransparency = (currentBtnImage ~= "") and 0.35 or 0.25
+				BackgroundTransparency = 0.34
 			}):Play()
 			TS:Create(item.ColorBar, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentThemeColor,
@@ -748,8 +740,8 @@ local function cTb(t, n)
 	local b = Instance.new("ImageButton", Sb)
 	b.Size = UDim2.new(0.92, 0, 0, 31)
 	b.BackgroundColor3 = Color3.fromRGB(14, 46, 31)
-	b.BackgroundTransparency = 0.25
-	b.Image = ""
+	b.BackgroundTransparency = 0.34
+	b.Image = LOCKED_GLOBAL_BTN_IMAGE
 	b.BorderSizePixel = 0
 	b.ZIndex = 15
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
@@ -786,22 +778,22 @@ local function cTb(t, n)
 		if activeTabName ~= n then
 			TS:Create(b, TweenInfo.new(0.2), {
 				BackgroundColor3 = currentButtonHoverBg,
-				BackgroundTransparency = 0.1
+				BackgroundTransparency = 0.15
 			}):Play()
 			TS:Create(colorBar, TweenInfo.new(0.2), { BackgroundTransparency = 0.1 }):Play()
 		end
-		applyBtnImageToOne(b)
+		applyLockedBtnImage(b)
 	end)
 
 	b.MouseLeave:Connect(function()
 		if activeTabName ~= n then
 			TS:Create(b, TweenInfo.new(0.2), {
 				BackgroundColor3 = Color3.fromRGB(14, 46, 31),
-				BackgroundTransparency = (currentBtnImage ~= "") and 0.35 or 0.25
+				BackgroundTransparency = 0.34
 			}):Play()
 			TS:Create(colorBar, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
 		end
-		applyBtnImageToOne(b)
+		applyLockedBtnImage(b)
 	end)
 
 	b.MouseButton1Click:Connect(function()
@@ -842,7 +834,7 @@ local function sBt(parent, text, callback)
 	b.Size = UDim2.new(0.95, 0, 0, 36)
 	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	b.BackgroundTransparency = 0.16
-	b.Image = ""
+	b.Image = LOCKED_GLOBAL_BTN_IMAGE
 	b.BorderSizePixel = 0
 	b.ZIndex = 15
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
@@ -1051,23 +1043,31 @@ siBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
-local dT = Instance.new("TextButton", hP)
+local dT = Instance.new("ImageButton", hP)
 dT.Size = UDim2.new(0.95, 0, 0, 38)
 dT.BackgroundColor3 = Color3.fromRGB(16, 56, 39)
 dT.BackgroundTransparency = 0.12
-dT.RichText = true
-dT.Text = "<font color='rgb(255,255,255)'><b>COPY DISCORD LINK</b></font>"
-dT.Font = Enum.Font.GothamBold
-dT.TextColor3 = Color3.fromRGB(255, 255, 255)
-dT.TextSize = 11
+dT.Image = LOCKED_GLOBAL_BTN_IMAGE
 dT.ZIndex = 15
 Instance.new("UICorner", dT).CornerRadius = UDim.new(0, 6)
 addLuxuryColorFrame(dT, 4, 0.68)
+registerGlobalImageButton(dT)
 local dtStroke = Instance.new("UIStroke", dT)
 dtStroke.Thickness = 1.2
 dtStroke.Color = currentThemeColor
 table.insert(themeStrokes, dtStroke)
 attachGradient360(dtStroke, 3.0)
+
+local dTLbl = Instance.new("TextLabel", dT)
+dTLbl.Size = UDim2.new(1, 0, 1, 0)
+dTLbl.BackgroundTransparency = 1
+dTLbl.RichText = true
+dTLbl.Text = "<font color='rgb(255,255,255)'><b>COPY DISCORD LINK</b></font>"
+dTLbl.Font = Enum.Font.GothamBold
+dTLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+dTLbl.TextSize = 11
+dTLbl.ZIndex = 16
+
 dT.MouseButton1Click:Connect(function()
 	Ck()
 	if setclipboard then
@@ -1139,7 +1139,7 @@ local function aBt(pg, t, u)
 	b.Size = UDim2.new(0.95, 0, 0, 38)
 	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	b.BackgroundTransparency = 0.16
-	b.Image = ""
+	b.Image = LOCKED_GLOBAL_BTN_IMAGE
 	b.BorderSizePixel = 0
 	b.ZIndex = 15
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
@@ -1538,7 +1538,7 @@ for idx, tr in ipairs(MUSIC_TRACKS) do
 	playTrBtn.Position = UDim2.new(0, 0, 0, 0)
 	playTrBtn.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	playTrBtn.BackgroundTransparency = 0.16
-	playTrBtn.Image = ""
+	playTrBtn.Image = LOCKED_GLOBAL_BTN_IMAGE
 	playTrBtn.ZIndex = 16
 	Instance.new("UICorner", playTrBtn).CornerRadius = UDim.new(0, 6)
 	registerGlobalImageButton(playTrBtn)
@@ -1558,7 +1558,7 @@ for idx, tr in ipairs(MUSIC_TRACKS) do
 	addQBtn.Size = UDim2.new(0, 42, 1, 0)
 	addQBtn.Position = UDim2.new(1, -42, 0, 0)
 	addQBtn.BackgroundColor3 = currentTabActiveBg
-	addQBtn.Image = ""
+	addQBtn.Image = LOCKED_GLOBAL_BTN_IMAGE
 	addQBtn.ZIndex = 16
 	Instance.new("UICorner", addQBtn).CornerRadius = UDim.new(0, 6)
 	registerGlobalImageButton(addQBtn)
@@ -1965,7 +1965,7 @@ L.CharacterAdded:Connect(function()
 end)
 
 -- ====================================================================
--- BG & BTN IMG TAB (HANYA ASSET ID KAMU + AUTO DETECT + GLOBAL TAB IMG)
+-- BG & BTN IMG TAB (PILIHAN BG KAMU + LOCKED GLOBAL TAB BUTTON IMG)
 -- ====================================================================
 local subSwitchBar = Instance.new("Frame", uiImgP)
 subSwitchBar.Size = UDim2.new(0.95, 0, 0, 34)
@@ -1976,7 +1976,7 @@ local btnSubImgPrev = Instance.new("ImageButton", subSwitchBar)
 btnSubImgPrev.Size = UDim2.new(0.49, 0, 1, 0)
 btnSubImgPrev.Position = UDim2.new(0, 0, 0, 0)
 btnSubImgPrev.BackgroundColor3 = currentTabActiveBg
-btnSubImgPrev.Image = ""
+btnSubImgPrev.Image = LOCKED_GLOBAL_BTN_IMAGE
 btnSubImgPrev.ZIndex = 16
 Instance.new("UICorner", btnSubImgPrev).CornerRadius = UDim.new(0, 6)
 registerGlobalImageButton(btnSubImgPrev)
@@ -1994,7 +1994,7 @@ local btnSubThemeQuick = Instance.new("ImageButton", subSwitchBar)
 btnSubThemeQuick.Size = UDim2.new(0.49, 0, 1, 0)
 btnSubThemeQuick.Position = UDim2.new(0.51, 0, 0, 0)
 btnSubThemeQuick.BackgroundColor3 = Color3.fromRGB(16, 28, 22)
-btnSubThemeQuick.Image = ""
+btnSubThemeQuick.Image = LOCKED_GLOBAL_BTN_IMAGE
 btnSubThemeQuick.ZIndex = 16
 Instance.new("UICorner", btnSubThemeQuick).CornerRadius = UDim.new(0, 6)
 registerGlobalImageButton(btnSubThemeQuick)
@@ -2072,7 +2072,7 @@ local autoPrevThumb = Instance.new("ImageLabel", autoPrevCard)
 autoPrevThumb.Size = UDim2.new(0, 112, 0, 58)
 autoPrevThumb.Position = UDim2.new(0, 16, 0.5, -29)
 autoPrevThumb.BackgroundColor3 = Color3.fromRGB(22, 34, 28)
-autoPrevThumb.Image = ""
+autoPrevThumb.Image = currentBgImage
 autoPrevThumb.ScaleType = Enum.ScaleType.Crop
 autoPrevThumb.ZIndex = 16
 Instance.new("UICorner", autoPrevThumb).CornerRadius = UDim.new(0, 6)
@@ -2082,7 +2082,7 @@ autoPrevStatus.Size = UDim2.new(1, -142, 0, 20)
 autoPrevStatus.Position = UDim2.new(0, 136, 0, 12)
 autoPrevStatus.BackgroundTransparency = 1
 autoPrevStatus.RichText = true
-autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(180,220,200)'>Waiting ID</font>"
+autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>Active</font>"
 autoPrevStatus.TextColor3 = Color3.fromRGB(255, 255, 255)
 autoPrevStatus.Font = Enum.Font.GothamBold
 autoPrevStatus.TextSize = 10
@@ -2094,7 +2094,7 @@ local autoPrevIdLbl = Instance.new("TextLabel", autoPrevCard)
 autoPrevIdLbl.Size = UDim2.new(1, -142, 0, 22)
 autoPrevIdLbl.Position = UDim2.new(0, 136, 0, 34)
 autoPrevIdLbl.BackgroundTransparency = 1
-autoPrevIdLbl.Text = "Masukkan Asset ID BG kamu"
+autoPrevIdLbl.Text = currentBgImage
 autoPrevIdLbl.TextColor3 = Color3.fromRGB(165, 205, 185)
 autoPrevIdLbl.Font = Enum.Font.GothamMedium
 autoPrevIdLbl.TextSize = 9
@@ -2117,6 +2117,35 @@ local function setBgImage(imgStr, labelDesc)
 	ShowNotif("BG Image", "BG: " .. tostring(labelDesc or "Updated"))
 end
 
+-- 3 Pilihan BG Milikmu
+for _, bgItem in ipairs(USER_BG_PRESETS) do
+	local bgChoiceBtn = Instance.new("ImageButton", imgPreviewSection)
+	bgChoiceBtn.Size = UDim2.new(1, 0, 0, 34)
+	bgChoiceBtn.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
+	bgChoiceBtn.BackgroundTransparency = 0.16
+	bgChoiceBtn.Image = LOCKED_GLOBAL_BTN_IMAGE
+	bgChoiceBtn.ZIndex = 15
+	Instance.new("UICorner", bgChoiceBtn).CornerRadius = UDim.new(0, 6)
+	registerResponsiveFrame(bgChoiceBtn, 0.16)
+	addAdvancedHoverEffect(bgChoiceBtn, true)
+
+	local bgChoiceLbl = Instance.new("TextLabel", bgChoiceBtn)
+	bgChoiceLbl.Size = UDim2.new(1, -22, 1, 0)
+	bgChoiceLbl.Position = UDim2.new(0, 16, 0, 0)
+	bgChoiceLbl.BackgroundTransparency = 1
+	bgChoiceLbl.RichText = true
+	bgChoiceLbl.Text = "<font color='rgb(245,255,250)'><b>" .. bgItem.name .. "</b></font>"
+	bgChoiceLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	bgChoiceLbl.Font = Enum.Font.GothamBold
+	bgChoiceLbl.TextSize = 10
+	bgChoiceLbl.ZIndex = 16
+
+	bgChoiceBtn.MouseButton1Click:Connect(function()
+		Ck()
+		setBgImage(bgItem.id, bgItem.name)
+	end)
+end
+
 -- Custom BG ID Row (Input + APPLY BG + CLEAR)
 local customBgRow = Instance.new("Frame", imgPreviewSection)
 customBgRow.Size = UDim2.new(1, 0, 0, 34)
@@ -2137,27 +2166,41 @@ customBgInput.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
 customBgInput.ZIndex = 16
 Instance.new("UICorner", customBgInput).CornerRadius = UDim.new(0, 6)
 
-local applyBgBtn = Instance.new("TextButton", customBgRow)
+local applyBgBtn = Instance.new("ImageButton", customBgRow)
 applyBgBtn.Size = UDim2.new(0.24, -2, 1, 0)
 applyBgBtn.Position = UDim2.new(0.56, 0, 0, 0)
 applyBgBtn.BackgroundColor3 = currentTabActiveBg
-applyBgBtn.Text = "APPLY BG"
-applyBgBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-applyBgBtn.Font = Enum.Font.GothamBold
-applyBgBtn.TextSize = 9
+applyBgBtn.Image = LOCKED_GLOBAL_BTN_IMAGE
 applyBgBtn.ZIndex = 16
 Instance.new("UICorner", applyBgBtn).CornerRadius = UDim.new(0, 6)
+registerGlobalImageButton(applyBgBtn)
 
-local clearBgBtn = Instance.new("TextButton", customBgRow)
+local applyBgLbl = Instance.new("TextLabel", applyBgBtn)
+applyBgLbl.Size = UDim2.new(1, 0, 1, 0)
+applyBgLbl.BackgroundTransparency = 1
+applyBgLbl.Text = "APPLY BG"
+applyBgLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+applyBgLbl.Font = Enum.Font.GothamBold
+applyBgLbl.TextSize = 9
+applyBgLbl.ZIndex = 17
+
+local clearBgBtn = Instance.new("ImageButton", customBgRow)
 clearBgBtn.Size = UDim2.new(0.20, 0, 1, 0)
 clearBgBtn.Position = UDim2.new(0.80, 0, 0, 0)
 clearBgBtn.BackgroundColor3 = Color3.fromRGB(45, 22, 26)
-clearBgBtn.Text = "CLEAR"
-clearBgBtn.TextColor3 = Color3.fromRGB(255, 180, 190)
-clearBgBtn.Font = Enum.Font.GothamBold
-clearBgBtn.TextSize = 9
+clearBgBtn.Image = LOCKED_GLOBAL_BTN_IMAGE
 clearBgBtn.ZIndex = 16
 Instance.new("UICorner", clearBgBtn).CornerRadius = UDim.new(0, 6)
+registerGlobalImageButton(clearBgBtn)
+
+local clearBgLbl = Instance.new("TextLabel", clearBgBtn)
+clearBgLbl.Size = UDim2.new(1, 0, 1, 0)
+clearBgLbl.BackgroundTransparency = 1
+clearBgLbl.Text = "CLEAR"
+clearBgLbl.TextColor3 = Color3.fromRGB(255, 180, 190)
+clearBgLbl.Font = Enum.Font.GothamBold
+clearBgLbl.TextSize = 9
+clearBgLbl.ZIndex = 17
 
 customBgInput:GetPropertyChangedSignal("Text"):Connect(function()
 	local norm = normalizeAssetId(customBgInput.Text)
@@ -2167,8 +2210,8 @@ customBgInput:GetPropertyChangedSignal("Text"):Connect(function()
 		autoPrevIdLbl.Text = norm
 	else
 		autoPrevThumb.Image = currentBgImage
-		autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(180,220,200)'>Waiting ID</font>"
-		autoPrevIdLbl.Text = (currentBgImage ~= "" and currentBgImage) or "Masukkan Asset ID BG kamu"
+		autoPrevStatus.Text = "<b>AUTO PREVIEW (BG):</b> <font color='rgb(180,220,200)'>Active</font>"
+		autoPrevIdLbl.Text = (currentBgImage ~= "" and currentBgImage) or "No BG Image"
 	end
 end)
 
@@ -2183,68 +2226,6 @@ clearBgBtn.MouseButton1Click:Connect(function()
 	Ck()
 	customBgInput.Text = ""
 	setBgImage("", "Cleared")
-end)
-
--- Global Tab & Button Image (Asset ID kamu sendiri)
-local function setBtnImage(imgStr, labelDesc)
-	currentBtnImage = imgStr or ""
-	applyBtnImageToAll()
-	refreshTabVisuals()
-	ShowNotif("UI Tab & Btn Img", "Global Img: " .. tostring(labelDesc or "Updated"))
-end
-
-local customBtnRow = Instance.new("Frame", imgPreviewSection)
-customBtnRow.Size = UDim2.new(1, 0, 0, 34)
-customBtnRow.BackgroundTransparency = 1
-customBtnRow.ZIndex = 15
-
-local customBtnInput = Instance.new("TextBox", customBtnRow)
-customBtnInput.Size = UDim2.new(0.56, -4, 1, 0)
-customBtnInput.Position = UDim2.new(0, 0, 0, 0)
-customBtnInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-customBtnInput.BackgroundTransparency = 0.18
-customBtnInput.PlaceholderText = "Global Tab & Button Asset ID..."
-customBtnInput.Text = ""
-customBtnInput.Font = Enum.Font.GothamMedium
-customBtnInput.TextSize = 10
-customBtnInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-customBtnInput.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
-customBtnInput.ZIndex = 16
-Instance.new("UICorner", customBtnInput).CornerRadius = UDim.new(0, 6)
-
-local applyBtnImgBtn = Instance.new("TextButton", customBtnRow)
-applyBtnImgBtn.Size = UDim2.new(0.24, -2, 1, 0)
-applyBtnImgBtn.Position = UDim2.new(0.56, 0, 0, 0)
-applyBtnImgBtn.BackgroundColor3 = currentTabActiveBg
-applyBtnImgBtn.Text = "APPLY ALL"
-applyBtnImgBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-applyBtnImgBtn.Font = Enum.Font.GothamBold
-applyBtnImgBtn.TextSize = 9
-applyBtnImgBtn.ZIndex = 16
-Instance.new("UICorner", applyBtnImgBtn).CornerRadius = UDim.new(0, 6)
-
-local clearBtnImgBtn = Instance.new("TextButton", customBtnRow)
-clearBtnImgBtn.Size = UDim2.new(0.20, 0, 1, 0)
-clearBtnImgBtn.Position = UDim2.new(0.80, 0, 0, 0)
-clearBtnImgBtn.BackgroundColor3 = Color3.fromRGB(45, 22, 26)
-clearBtnImgBtn.Text = "RESET"
-clearBtnImgBtn.TextColor3 = Color3.fromRGB(255, 180, 190)
-clearBtnImgBtn.Font = Enum.Font.GothamBold
-clearBtnImgBtn.TextSize = 9
-clearBtnImgBtn.ZIndex = 16
-Instance.new("UICorner", clearBtnImgBtn).CornerRadius = UDim.new(0, 6)
-
-applyBtnImgBtn.MouseButton1Click:Connect(function()
-	Ck()
-	local norm = normalizeAssetId(customBtnInput.Text)
-	if norm == "" then ShowNotif("UI Tab & Btn Img", "Masukkan Asset ID dulu"); return end
-	setBtnImage(norm, norm)
-end)
-
-clearBtnImgBtn.MouseButton1Click:Connect(function()
-	Ck()
-	customBtnInput.Text = ""
-	setBtnImage("", "Reset")
 end)
 
 -- ====================================================================
@@ -2305,7 +2286,6 @@ local function applyThemePalette(mainCol, accentCol, activeBg, hoverBg, themeNam
 	end
 
 	applyBgBtn.BackgroundColor3 = currentTabActiveBg
-	applyBtnImgBtn.BackgroundColor3 = currentTabActiveBg
 	if imgPreviewSection.Visible then
 		btnSubImgPrev.BackgroundColor3 = currentTabActiveBg
 	else
@@ -2346,7 +2326,7 @@ for _, tp in ipairs(THEME_PRESETS) do
 	qBtn.Size = UDim2.new(1, 0, 0, 32)
 	qBtn.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	qBtn.BackgroundTransparency = 0.16
-	qBtn.Image = ""
+	qBtn.Image = LOCKED_GLOBAL_BTN_IMAGE
 	qBtn.ZIndex = 15
 	Instance.new("UICorner", qBtn).CornerRadius = UDim.new(0, 6)
 	registerResponsiveFrame(qBtn, 0.16)

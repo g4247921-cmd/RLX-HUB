@@ -1,12 +1,11 @@
 -- ====================================================================
--- 🕊️ RLX HUB - NEXT-GEN EXECUTIVE EDITION (FIXED MOVEMENT & RIGID ANTI-FLING)
+-- 🕊️ RLX HUB - NEXT-GEN EXECUTIVE EDITION (FIXED X, THEMES & SMOOTH SNOW)
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
 local P = game:GetService("Players")
 local U = game:GetService("UserInputService")
 local R = game:GetService("RunService")
-local T = game:GetService("TeleportService")
 local S = game:GetService("Stats")
 local H = game:GetService("HttpService")
 local Ltg = game:GetService("Lighting")
@@ -19,238 +18,501 @@ local C = workspace.CurrentCamera
 local pG = L:WaitForChild("PlayerGui")
 
 -- Clean previous instance
-if pG:FindFirstChild("RLX_ANJASZ") then 
-    pG.RLX_ANJASZ:Destroy() 
+if pG:FindFirstChild("RLX_ANJASZ") then
+	pG.RLX_ANJASZ:Destroy()
 end
 
--- Global Theme State
-local currentThemeColor = Color3.fromRGB(212, 175, 55)
+-- Global Theme & Luxury Accent State
+local currentThemeColor = Color3.fromRGB(0, 230, 118)
+local currentAccentGreen = Color3.fromRGB(0, 230, 118)
+local currentTabActiveBg = Color3.fromRGB(16, 78, 48)
+local currentButtonHoverBg = Color3.fromRGB(18, 62, 40)
+local defaultFrameTransparency = 0.22
 
--- Helper Functions
-local function sL(u) 
-    task.spawn(function() 
-        local o, r = pcall(function() return game:HttpGet(u) end) 
-        if o and r then 
-            local fn, err = loadstring(r)
-            if fn then fn() else warn("[RLX HUB Error]: " .. tostring(err)) end
-        end 
-    end) 
+-- Movement, Snow & Feature States
+local _WS = 16
+local _JP = 50
+local Nc = false
+local aFling = false
+local hA = false
+local espA = false
+local infJumpActive = false
+local bhopActive = false
+local isHubOpen = false
+local snowEnabled = true
+local activeTabName = "Home"
+
+-- Helper: Color3 -> "r,g,b" string for RichText
+local function toRgbStr(col)
+	local r = math.clamp(math.floor(col.R * 255 + 0.5), 0, 255)
+	local g = math.clamp(math.floor(col.G * 255 + 0.5), 0, 255)
+	local b = math.clamp(math.floor(col.B * 255 + 0.5), 0, 255)
+	return string.format("%d,%d,%d", r, g, b)
 end
 
-local function aG(o) 
-    local g = o:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient", o) 
-    g.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)), 
-        ColorSequenceKeypoint.new(0.5, currentThemeColor), 
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255))
-    }) 
-    return g
+-- 🌀 360-DEGREE TWEEN GRADIENT HELPER
+local activeGradientTweens = {}
+local function attachGradient360(target, duration)
+	if not target then return end
+	local grad = target:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient", target)
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, currentAccentGreen),
+		ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.75, currentThemeColor),
+		ColorSequenceKeypoint.new(1, currentAccentGreen)
+	})
+	grad.Rotation = 0
+
+	local tweenInfo = TweenInfo.new(duration or 3.0, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, false)
+	local tween = TS:Create(grad, tweenInfo, { Rotation = 360 })
+	tween:Play()
+	table.insert(activeGradientTweens, { gradient = grad, tween = tween, duration = duration or 3.0 })
+	return grad, tween
 end
 
--- ✨ ADVANCED BUTTON HOVER TWEEN EFFECT
-local function addAdvancedHoverEffect(btn)
-    local stroke = btn:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", btn)
-    stroke.Thickness = 1.2
-    stroke.Transparency = 0.8
-    stroke.Color = currentThemeColor
+local function refreshAllGradients()
+	for _, item in ipairs(activeGradientTweens) do
+		if item.gradient and item.gradient.Parent then
+			item.gradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, currentAccentGreen),
+				ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(0.75, currentThemeColor),
+				ColorSequenceKeypoint.new(1, currentAccentGreen)
+			})
+		end
+	end
+end
 
-    local originalSize = btn.Size
+local function aG(o)
+	return attachGradient360(o, 3.0)
+end
 
-    btn.MouseEnter:Connect(function()
-        TS:Create(btn, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            BackgroundColor3 = Color3.fromRGB(35, 35, 48),
-            Size = UDim2.new(originalSize.X.Scale, originalSize.X.Offset, originalSize.Y.Scale, originalSize.Y.Offset + 2)
-        }):Play()
-        TS:Create(stroke, TweenInfo.new(0.2), {Transparency = 0}):Play()
-    end)
+-- Helper Script Loader
+local function sL(u)
+	task.spawn(function()
+		local o, r = pcall(function() return game:HttpGet(u) end)
+		if o and r then
+			local fn, err = loadstring(r)
+			if fn then
+				fn()
+			else
+				warn("[RLX HUB Error]: " .. tostring(err))
+			end
+		end
+	end)
+end
 
-    btn.MouseLeave:Connect(function()
-        TS:Create(btn, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-            BackgroundColor3 = Color3.fromRGB(20, 20, 26),
-            Size = originalSize
-        }):Play()
-        TS:Create(stroke, TweenInfo.new(0.2), {Transparency = 0.8}):Play()
-    end)
+-- ✨ LUXURY COLOR FRAME & BUTTON INTERACTION (TANPA UISTROKE PADA TEKS)
+local accentColorFrames = {}
+local themeStrokes = {}
+
+local function addLuxuryColorFrame(parent, width, height)
+	local frameAccent = Instance.new("Frame", parent)
+	frameAccent.Name = "LuxuryColorFrame"
+	frameAccent.Size = UDim2.new(0, width or 4, height or 0.72, 0)
+	frameAccent.Position = UDim2.new(0, 6, (1 - (height or 0.72)) * 0.5, 0)
+	frameAccent.BackgroundColor3 = currentAccentGreen
+	frameAccent.BorderSizePixel = 0
+	Instance.new("UICorner", frameAccent).CornerRadius = UDim.new(1, 0)
+
+	table.insert(accentColorFrames, frameAccent)
+	return frameAccent
+end
+
+local function addAdvancedHoverEffect(btn, useColorFrame)
+	if useColorFrame ~= false then
+		addLuxuryColorFrame(btn, 4, 0.68)
+	end
+
+	local stroke = btn:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", btn)
+	stroke.Thickness = 1.25
+	stroke.Transparency = 0.55
+	stroke.Color = currentThemeColor
+	table.insert(themeStrokes, stroke)
+
+	local scale = btn:FindFirstChildOfClass("UIScale") or Instance.new("UIScale", btn)
+	scale.Scale = 1
+
+	btn.MouseEnter:Connect(function()
+		TS:Create(btn, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			BackgroundColor3 = currentButtonHoverBg
+		}):Play()
+		TS:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.015
+		}):Play()
+		TS:Create(stroke, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Transparency = 0,
+			Color = currentThemeColor
+		}):Play()
+	end)
+
+	btn.MouseLeave:Connect(function()
+		TS:Create(btn, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			BackgroundColor3 = Color3.fromRGB(15, 24, 20)
+		}):Play()
+		TS:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Scale = 1
+		}):Play()
+		TS:Create(stroke, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Transparency = 0.55,
+			Color = currentThemeColor
+		}):Play()
+	end)
+
+	btn.MouseButton1Down:Connect(function()
+		TS:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Scale = 0.985
+		}):Play()
+	end)
+
+	btn.MouseButton1Up:Connect(function()
+		TS:Create(scale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.015
+		}):Play()
+	end)
 end
 
 -- Main ScreenGui
 local SG = Instance.new("ScreenGui", pG)
 SG.Name = "RLX_ANJASZ"
 SG.ResetOnSpawn = false
+SG.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+SG.IgnoreGuiInset = true
 
 local cS = Instance.new("Sound", SG)
 cS.SoundId = "rbxassetid://9118823101"
 cS.Volume = 0.5
-local function Ck() cS:Play() end
+local function Ck()
+	pcall(function() cS:Play() end)
+end
 
 -- ====================================================================
 -- 🔔 ELEGANT TOAST NOTIFICATION SYSTEM
 -- ====================================================================
 local NotifyContainer = Instance.new("Frame", SG)
 NotifyContainer.Name = "NotifyContainer"
-NotifyContainer.Size = UDim2.new(0, 200, 1, -20)
-NotifyContainer.Position = UDim2.new(1, -210, 0, 10)
+NotifyContainer.Size = UDim2.new(0, 225, 1, -24)
+NotifyContainer.Position = UDim2.new(1, -235, 0, 12)
 NotifyContainer.BackgroundTransparency = 1
+NotifyContainer.ZIndex = 50
 
 local function ShowNotif(title, message)
-    task.spawn(function()
-        local NotifBox = Instance.new("Frame", NotifyContainer)
-        NotifBox.Size = UDim2.new(1, 0, 0, 48)
-        NotifBox.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-        NotifBox.BackgroundTransparency = 0.1
-        NotifBox.Position = UDim2.new(1.5, 0, 0, #NotifyContainer:GetChildren() * 54 - 54)
-        NotifBox.ClipsDescendants = true
-        Instance.new("UICorner", NotifBox).CornerRadius = UDim.new(0, 8)
-        
-        local nStroke = Instance.new("UIStroke", NotifBox)
-        nStroke.Thickness = 1.2
-        nStroke.Color = currentThemeColor
-        
-        local nTitle = Instance.new("TextLabel", NotifBox)
-        nTitle.Size = UDim2.new(1, -16, 0, 18)
-        nTitle.Position = UDim2.new(0, 10, 0, 5)
-        nTitle.RichText = true
-        nTitle.Text = "✨ <b>" .. string.upper(title) .. "</b>"
-        nTitle.TextColor3 = currentThemeColor
-        nTitle.Font = Enum.Font.GothamBold
-        nTitle.TextSize = 10
-        nTitle.BackgroundTransparency = 1
-        nTitle.TextXAlignment = Enum.TextXAlignment.Left
-        
-        local nMsg = Instance.new("TextLabel", NotifBox)
-        nMsg.Size = UDim2.new(1, -16, 0, 18)
-        nMsg.Position = UDim2.new(0, 10, 0, 24)
-        nMsg.RichText = true
-        nMsg.Text = message
-        nMsg.TextColor3 = Color3.fromRGB(220, 220, 230)
-        nMsg.Font = Enum.Font.GothamMedium
-        nMsg.TextSize = 9
-        nMsg.BackgroundTransparency = 1
-        nMsg.TextXAlignment = Enum.TextXAlignment.Left
-        
-        NotifBox:TweenPosition(UDim2.new(0, 0, 0, NotifBox.Position.Y.Offset), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.4, true)
-        task.wait(3)
-        NotifBox:TweenPosition(UDim2.new(1.5, 0, 0, NotifBox.Position.Y.Offset), Enum.EasingDirection.In, Enum.EasingStyle.Quart, 0.4, true)
-        task.wait(0.4)
-        NotifBox:Destroy()
-    end)
+	task.spawn(function()
+		local NotifBox = Instance.new("Frame", NotifyContainer)
+		NotifBox.Size = UDim2.new(1, 0, 0, 50)
+		NotifBox.BackgroundColor3 = Color3.fromRGB(12, 20, 16)
+		NotifBox.BackgroundTransparency = 0.15
+		NotifBox.Position = UDim2.new(1.5, 0, 0, math.max(0, (#NotifyContainer:GetChildren() - 1) * 56))
+		NotifBox.ClipsDescendants = true
+		Instance.new("UICorner", NotifBox).CornerRadius = UDim.new(0, 8)
+
+		addLuxuryColorFrame(NotifBox, 4, 0.72)
+
+		local nStroke = Instance.new("UIStroke", NotifBox)
+		nStroke.Thickness = 1.3
+		nStroke.Color = currentThemeColor
+		table.insert(themeStrokes, nStroke)
+		attachGradient360(nStroke, 2.8)
+
+		local cHex = toRgbStr(currentThemeColor)
+
+		local nTitle = Instance.new("TextLabel", NotifBox)
+		nTitle.Size = UDim2.new(1, -22, 0, 18)
+		nTitle.Position = UDim2.new(0, 16, 0, 6)
+		nTitle.RichText = true
+		nTitle.Text = "✨ <font color='rgb(" .. cHex .. ")'><b>" .. string.upper(title) .. "</b></font>"
+		nTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+		nTitle.Font = Enum.Font.GothamBold
+		nTitle.TextSize = 10
+		nTitle.BackgroundTransparency = 1
+		nTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+		local nMsg = Instance.new("TextLabel", NotifBox)
+		nMsg.Size = UDim2.new(1, -22, 0, 18)
+		nMsg.Position = UDim2.new(0, 16, 0, 25)
+		nMsg.RichText = true
+		nMsg.Text = "<i>" .. message .. "</i>"
+		nMsg.TextColor3 = Color3.fromRGB(225, 245, 235)
+		nMsg.Font = Enum.Font.GothamMedium
+		nMsg.TextSize = 9
+		nMsg.BackgroundTransparency = 1
+		nMsg.TextXAlignment = Enum.TextXAlignment.Left
+
+		TS:Create(NotifBox, TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0, 0, 0, NotifBox.Position.Y.Offset)
+		}):Play()
+
+		task.wait(3)
+
+		TS:Create(NotifBox, TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Position = UDim2.new(1.5, 0, 0, NotifBox.Position.Y.Offset)
+		}):Play()
+
+		task.wait(0.42)
+		NotifBox:Destroy()
+	end)
 end
 
 -- ====================================================================
--- 🖥️ MAIN HUB INTERFACE & LOCKED CENTER POSITIONING
+-- 🖥️ MAIN HUB INTERFACE (GLASSY TRANSPARENT + 360° GRADIENT)
 -- ====================================================================
 local M = Instance.new("Frame", SG)
 M.Name = "MainHubFrame"
-M.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
-M.BackgroundTransparency = 0.05
+M.BackgroundColor3 = Color3.fromRGB(9, 15, 13)
+M.BackgroundTransparency = defaultFrameTransparency
 M.BorderSizePixel = 0
 M.Visible = false
 M.AnchorPoint = Vector2.new(0.5, 0.5)
 M.Position = UDim2.new(0.5, 0, 0.5, 0)
-Instance.new("UICorner", M).CornerRadius = UDim.new(0, 12)
+M.ClipsDescendants = true
+M.ZIndex = 10
+Instance.new("UICorner", M).CornerRadius = UDim.new(0, 14)
+
+local hubScale = Instance.new("UIScale", M)
+hubScale.Scale = 0.9
 
 local MS = Instance.new("UIStroke", M)
-MS.Thickness = 1.5
+MS.Thickness = 1.8
 MS.Color = currentThemeColor
+table.insert(themeStrokes, MS)
+attachGradient360(MS, 3.2)
 
-local Tg = Instance.new("TextButton", SG)
-Tg.Name = "RLX_ToggleText"
-Tg.Text = "<b>RLX HUB 🕊️</b>"
-Tg.RichText = true
-Tg.TextColor3 = Color3.fromRGB(255, 255, 255)
-Tg.Font = Enum.Font.GothamBold
-Tg.TextSize = 14
-Tg.BackgroundTransparency = 1
-Tg.Size = UDim2.new(0, 130, 0, 32)
-Tg.AnchorPoint = Vector2.new(0.5, 0)
-Tg.Position = UDim2.new(0.5, 0, 0, 10)
-Tg.Visible = true
-local tgGrad = aG(Tg)
+-- ❄️ SMOOTH & NATURAL SNOW PARTICLE SYSTEM (IN HUB FRAME)
+local SnowHolder = Instance.new("Frame", M)
+SnowHolder.Name = "SnowParticles"
+SnowHolder.Size = UDim2.new(1, 0, 1, 0)
+SnowHolder.BackgroundTransparency = 1
+SnowHolder.ClipsDescendants = true
+SnowHolder.ZIndex = 12
 
--- Animated Title Gradient
-task.spawn(function()
-    local rot = 0
-    while task.wait(0.03) do
-        rot = (rot + 2) % 360
-        if tgGrad then tgGrad.Rotation = rot end
-    end
+local snowFlakes = {}
+local function createSnowSystem(count)
+	for i = 1, count do
+		local depth = math.random(35, 100) / 100
+		local sz = math.clamp(math.floor(3 + depth * 5), 3, 8)
+
+		local flake = Instance.new("Frame", SnowHolder)
+		flake.Name = "SnowFlake_" .. i
+		flake.Size = UDim2.new(0, sz, 0, sz)
+		flake.Position = UDim2.new(math.random(2, 98) / 100, 0, 0, math.random(-260, 0))
+		flake.BackgroundColor3 = (i % 4 == 0) and currentThemeColor or Color3.fromRGB(240, 255, 248)
+		flake.BackgroundTransparency = math.clamp(0.75 - (depth * 0.45), 0.25, 0.72)
+		flake.BorderSizePixel = 0
+		flake.ZIndex = 12
+		Instance.new("UICorner", flake).CornerRadius = UDim.new(1, 0)
+
+		table.insert(snowFlakes, {
+			ui = flake,
+			isAccent = (i % 4 == 0),
+			speedY = (14 + depth * 28) * (math.random(85, 115) / 100),
+			windSpeed = math.random(-9, 9) * depth,
+			swayAmp = (6 + depth * 14),
+			swayFreq = math.random(110, 210) / 100,
+			phase = math.random() * math.pi * 2,
+			anchorX = flake.Position.X.Scale
+		})
+	end
+end
+createSnowSystem(34)
+
+local function setSnowEnabled(state)
+	snowEnabled = state
+	SnowHolder.Visible = state
+end
+
+R.RenderStepped:Connect(function(dt)
+	if not snowEnabled or not M.Visible then return end
+	local hubW = math.max(1, M.AbsoluteSize.X)
+	local hubH = math.max(1, M.AbsoluteSize.Y)
+	local now = os.clock()
+
+	for _, f in ipairs(snowFlakes) do
+		local pos = f.ui.Position
+		local nextY = pos.Y.Offset + (f.speedY * dt)
+		f.anchorX = f.anchorX + ((f.windSpeed * dt) / hubW)
+
+		if f.anchorX > 0.98 then
+			f.anchorX = 0.02
+		elseif f.anchorX < 0.02 then
+			f.anchorX = 0.98
+		end
+
+		if nextY > hubH + 12 then
+			nextY = -math.random(10, 35)
+			f.anchorX = math.random(4, 96) / 100
+			f.phase = math.random() * math.pi * 2
+		end
+
+		local swayOffsetX = math.sin((now * f.swayFreq) + f.phase) * f.swayAmp
+		f.ui.Position = UDim2.new(f.anchorX, swayOffsetX, 0, nextY)
+	end
 end)
 
+-- Top Luxury Toggle Button
+local Tg = Instance.new("TextButton", SG)
+Tg.Name = "RLX_ToggleText"
+Tg.RichText = true
+Tg.Text = "<b><font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>RLX</font> HUB 🕊️</b>"
+Tg.TextColor3 = Color3.fromRGB(255, 255, 255)
+Tg.Font = Enum.Font.GothamBold
+Tg.TextSize = 13
+Tg.BackgroundColor3 = Color3.fromRGB(14, 58, 38)
+Tg.BackgroundTransparency = 0.14
+Tg.Size = UDim2.new(0, 152, 0, 34)
+Tg.AnchorPoint = Vector2.new(0.5, 0)
+Tg.Position = UDim2.new(0.5, 0, 0, 12)
+Tg.Visible = true
+Tg.ZIndex = 20
+Instance.new("UICorner", Tg).CornerRadius = UDim.new(0, 8)
+addLuxuryColorFrame(Tg, 4, 0.65)
+
+local tgStroke = Instance.new("UIStroke", Tg)
+tgStroke.Thickness = 1.4
+tgStroke.Color = currentThemeColor
+table.insert(themeStrokes, tgStroke)
+attachGradient360(tgStroke, 2.5)
+attachGradient360(Tg, 3.0)
+
+-- Header Bar (RichText Elegan Tanpa UIStroke)
 local TB = Instance.new("TextLabel", M)
-TB.Size = UDim2.new(1, 0, 0, 42)
+TB.Size = UDim2.new(1, -50, 0, 42)
+TB.Position = UDim2.new(0, 12, 0, 0)
 TB.BackgroundTransparency = 1
-TB.Text = "   RLX HUB  |  EXECUTIVE EDITION"
+TB.RichText = true
+TB.Text = "  <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE GLASS EDITION</i></font>"
 TB.TextColor3 = Color3.fromRGB(255, 255, 255)
 TB.Font = Enum.Font.GothamBold
 TB.TextSize = 13
 TB.TextXAlignment = Enum.TextXAlignment.Left
-aG(TB)
+TB.ZIndex = 15
 
-local CB = Instance.new("TextButton", TB)
+-- Tombol Close "X" Saja (Tanpa Kotak, Langsung Menutup)
+local CB = Instance.new("TextButton", M)
+CB.Name = "CloseButtonX"
 CB.Size = UDim2.new(0, 30, 0, 30)
 CB.Position = UDim2.new(1, -36, 0, 6)
-CB.Text = "✕"
-CB.TextColor3 = Color3.fromRGB(180, 180, 190)
-CB.TextSize = 14
-CB.Font = Enum.Font.GothamBold
 CB.BackgroundTransparency = 1
+CB.BorderSizePixel = 0
+CB.RichText = false
+CB.Text = "X"
+CB.TextColor3 = currentThemeColor
+CB.TextSize = 16
+CB.Font = Enum.Font.GothamBold
+CB.ZIndex = 20
+
+CB.MouseEnter:Connect(function()
+	TS:Create(CB, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TextColor3 = Color3.fromRGB(255, 95, 115)
+	}):Play()
+end)
+
+CB.MouseLeave:Connect(function()
+	TS:Create(CB, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TextColor3 = currentThemeColor
+	}):Play()
+end)
+
+-- Open / Close Tween Helper
+local function setHubVisible(state)
+	isHubOpen = state
+	if isHubOpen then
+		M.Visible = true
+		hubScale.Scale = 0.88
+		TS:Create(hubScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1
+		}):Play()
+		TS:Create(M, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			BackgroundTransparency = defaultFrameTransparency
+		}):Play()
+	else
+		local closeTween = TS:Create(hubScale, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Scale = 0.88
+		})
+		TS:Create(M, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			BackgroundTransparency = 0.5
+		}):Play()
+		closeTween:Play()
+		closeTween.Completed:Connect(function()
+			if not isHubOpen then
+				M.Visible = false
+			end
+		end)
+	end
+end
 
 -- FPS & Ping Display
 local sF = Instance.new("Frame", M)
-sF.Size = UDim2.new(0, 200, 0, 20)
-sF.Position = UDim2.new(1, -210, 1, -26)
+sF.Size = UDim2.new(0, 215, 0, 20)
+sF.Position = UDim2.new(1, -225, 1, -26)
 sF.BackgroundTransparency = 1
+sF.ZIndex = 15
 
 local sLbl = Instance.new("TextLabel", sF)
 sLbl.Size = UDim2.new(1, 0, 1, 0)
 sLbl.BackgroundTransparency = 1
 sLbl.RichText = true
-sLbl.Text = "⚡ <b>FPS:</b> -- | 📡 <b>PING:</b> -- ms"
-sLbl.TextColor3 = Color3.fromRGB(180, 180, 185)
-sLbl.Font = Enum.Font.Code
+sLbl.Text = "⚡ <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> --</font>  |  📡 <font color='rgb(200,235,218)'><b>PING:</b> -- ms</font>"
+sLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+sLbl.Font = Enum.Font.GothamBold
 sLbl.TextSize = 10
 sLbl.TextXAlignment = Enum.TextXAlignment.Right
+sLbl.ZIndex = 15
+
+local currentFpsVal = "--"
+local currentPingVal = "--"
+local function updateStatsLabel()
+	sLbl.Text = "⚡ <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> " .. tostring(currentFpsVal) .. "</font>  |  📡 <font color='rgb(200,235,218)'><b>PING:</b> " .. tostring(currentPingVal) .. " ms</font>"
+end
 
 local fC, lFU = 0, os.clock()
-R.RenderStepped:Connect(function() 
-    fC = fC + 1 
-    local n = os.clock() 
-    if n - lFU >= 1 then 
-        local cFps = math.floor(fC / (n - lFU)) 
-        local cPng = 0 
-        local s, e = pcall(function() return math.floor(S.Network.ServerStatsItem["Data Ping"]:GetValue()) end) 
-        cPng = s and e or math.floor(L:GetNetworkPing() * 1000) 
-        sLbl.Text = "⚡ <b>FPS:</b> " .. cFps .. " | 📡 <b>PING:</b> " .. cPng .. " ms"
-        fC = 0 
-        lFU = n 
-    end 
+R.RenderStepped:Connect(function()
+	fC = fC + 1
+	local n = os.clock()
+	if n - lFU >= 1 then
+		currentFpsVal = math.floor(fC / (n - lFU))
+		local cPng = 0
+		local s, e = pcall(function() return math.floor(S.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+		cPng = s and e or math.floor(L:GetNetworkPing() * 1000)
+		currentPingVal = cPng
+		updateStatsLabel()
+		fC = 0
+		lFU = n
+	end
 end)
 
 -- Responsive Auto-Scale for Mobile & PC
-local function uL() 
-    if C.ViewportSize.X < 700 then
-        M.Size = UDim2.new(0, 480, 0, 290)
-    elseif C.ViewportSize.X < 950 then
-        M.Size = UDim2.new(0, 560, 0, 330)
-    else
-        M.Size = UDim2.new(0, 680, 0, 400)
-    end
-    M.AnchorPoint = Vector2.new(0.5, 0.5)
-    M.Position = UDim2.new(0.5, 0, 0.5, 0) 
+local function uL()
+	if C.ViewportSize.X < 700 then
+		M.Size = UDim2.new(0, 480, 0, 290)
+	elseif C.ViewportSize.X < 950 then
+		M.Size = UDim2.new(0, 560, 0, 330)
+	else
+		M.Size = UDim2.new(0, 680, 0, 400)
+	end
+	M.AnchorPoint = Vector2.new(0.5, 0.5)
+	M.Position = UDim2.new(0.5, 0, 0.5, 0)
 end
 uL()
 C:GetPropertyChangedSignal("ViewportSize"):Connect(uL)
 
--- Control Open/Close via RLX HUB Button & Close Button Only
-Tg.MouseButton1Click:Connect(function() Ck(); M.Visible = not M.Visible end) 
-CB.MouseButton1Click:Connect(function() Ck(); M.Visible = false end)
+-- Control Open/Close via RLX HUB Button & Close Button X Only
+Tg.MouseButton1Click:Connect(function()
+	Ck()
+	setHubVisible(not isHubOpen)
+end)
+
+CB.MouseButton1Click:Connect(function()
+	Ck()
+	setHubVisible(false)
+end)
 
 -- Sidebar Navigation
 local Sb = Instance.new("ScrollingFrame", M)
 Sb.Name = "Sidebar"
-Sb.Size = UDim2.new(0, 135, 1, -58)
+Sb.Size = UDim2.new(0, 144, 1, -58)
 Sb.Position = UDim2.new(0, 12, 0, 44)
-Sb.BackgroundColor3 = Color3.fromRGB(8, 8, 11)
+Sb.BackgroundColor3 = Color3.fromRGB(9, 18, 14)
+Sb.BackgroundTransparency = 0.25
 Sb.BorderSizePixel = 0
 Sb.ScrollBarThickness = 2
 Sb.ScrollBarImageColor3 = currentThemeColor
@@ -259,7 +521,12 @@ Sb.ScrollingDirection = Enum.ScrollingDirection.Y
 Sb.AutomaticCanvasSize = Enum.AutomaticSize.Y
 Sb.CanvasSize = UDim2.new(0, 0, 0, 0)
 Sb.Active = true
+Sb.ZIndex = 14
 Instance.new("UICorner", Sb).CornerRadius = UDim.new(0, 8)
+local sbStroke = Instance.new("UIStroke", Sb)
+sbStroke.Thickness = 1
+sbStroke.Color = currentThemeColor
+table.insert(themeStrokes, sbStroke)
 
 local sLy = Instance.new("UIListLayout", Sb)
 sLy.Padding = UDim.new(0, 5)
@@ -270,85 +537,143 @@ sPd.PaddingTop = UDim.new(0, 8)
 sPd.PaddingBottom = UDim.new(0, 8)
 
 local Ct = Instance.new("Frame", M)
-Ct.Size = UDim2.new(1, -170, 1, -58)
-Ct.Position = UDim2.new(0, 158, 0, 44)
+Ct.Size = UDim2.new(1, -178, 1, -58)
+Ct.Position = UDim2.new(0, 166, 0, 44)
 Ct.BackgroundTransparency = 1
+Ct.ZIndex = 14
 
 local Pgs = {}
-local function cPg(n) 
-    local p = Instance.new("ScrollingFrame", Ct)
-    p.Name = n .. "Page"
-    p.Size = UDim2.new(1, 0, 1, 0)
-    p.BackgroundTransparency = 1
-    p.Visible = false
-    p.ScrollBarThickness = 3
-    p.ScrollBarImageColor3 = currentThemeColor
-    p.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
-    p.ScrollingDirection = Enum.ScrollingDirection.Y
-    p.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    p.CanvasSize = UDim2.new(0, 0, 0, 0)
-    p.Active = true
-    p.ClipsDescendants = true
-    
-    local ly = Instance.new("UIListLayout", p) 
-    ly.Padding = UDim.new(0, 8)
-    ly.HorizontalAlignment = Enum.HorizontalAlignment.Center 
+local function cPg(n)
+	local p = Instance.new("ScrollingFrame", Ct)
+	p.Name = n .. "Page"
+	p.Size = UDim2.new(1, 0, 1, 0)
+	p.BackgroundTransparency = 1
+	p.Visible = false
+	p.ScrollBarThickness = 3
+	p.ScrollBarImageColor3 = currentThemeColor
+	p.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+	p.ScrollingDirection = Enum.ScrollingDirection.Y
+	p.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	p.CanvasSize = UDim2.new(0, 0, 0, 0)
+	p.Active = true
+	p.ClipsDescendants = true
+	p.ZIndex = 14
 
-    local pd = Instance.new("UIPadding", p)
-    pd.PaddingTop = UDim.new(0, 4)
-    pd.PaddingBottom = UDim.new(0, 25)
+	local ly = Instance.new("UIListLayout", p)
+	ly.Padding = UDim.new(0, 8)
+	ly.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
-    Pgs[n] = p
-    return p 
+	local pd = Instance.new("UIPadding", p)
+	pd.PaddingTop = UDim.new(0, 4)
+	pd.PaddingBottom = UDim.new(0, 25)
+
+	Pgs[n] = p
+	return p
 end
 
-local function cTb(t, n) 
-    local b = Instance.new("TextButton", Sb)
-    b.Size = UDim2.new(0.92, 0, 0, 30)
-    b.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-    b.RichText = true
-    b.Text = "<b>" .. t .. "</b>"
-    b.TextColor3 = Color3.fromRGB(160, 160, 170)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 10
-    b.BorderSizePixel = 0
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    
-    local stroke = Instance.new("UIStroke", b)
-    stroke.Thickness = 1
-    stroke.Transparency = 1
-    stroke.Color = currentThemeColor
+local tabButtons = {}
+local function refreshTabVisuals()
+	for _, item in ipairs(tabButtons) do
+		local isSelected = (item.PageName == activeTabName)
+		if isSelected then
+			item.Button.Text = "<font color='rgb(255,255,255)'><b>" .. item.RawTitle .. "</b></font>"
+			TS:Create(item.Button, TweenInfo.new(0.2), {
+				BackgroundColor3 = currentTabActiveBg,
+				BackgroundTransparency = 0.05
+			}):Play()
+			TS:Create(item.ColorBar, TweenInfo.new(0.2), {
+				BackgroundColor3 = currentThemeColor,
+				BackgroundTransparency = 0
+			}):Play()
+			TS:Create(item.Stroke, TweenInfo.new(0.2), {
+				Color = currentThemeColor,
+				Transparency = 0.1
+			}):Play()
+		else
+			item.Button.Text = "<font color='rgb(205,235,220)'><b>" .. item.RawTitle .. "</b></font>"
+			TS:Create(item.Button, TweenInfo.new(0.2), {
+				BackgroundColor3 = Color3.fromRGB(14, 46, 31),
+				BackgroundTransparency = 0.25
+			}):Play()
+			TS:Create(item.ColorBar, TweenInfo.new(0.2), {
+				BackgroundColor3 = currentThemeColor,
+				BackgroundTransparency = 0.45
+			}):Play()
+			TS:Create(item.Stroke, TweenInfo.new(0.2), {
+				Color = currentThemeColor,
+				Transparency = 0.65
+			}):Play()
+		end
+	end
+end
 
-    b.MouseEnter:Connect(function()
-        if b.TextColor3 ~= currentThemeColor then
-            TS:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(28, 28, 38)}):Play()
-            TS:Create(stroke, TweenInfo.new(0.2), {Transparency = 0.5}):Play()
-        end
-    end)
+local function cTb(t, n)
+	local b = Instance.new("TextButton", Sb)
+	b.Size = UDim2.new(0.92, 0, 0, 31)
+	b.BackgroundColor3 = Color3.fromRGB(14, 46, 31)
+	b.BackgroundTransparency = 0.25
+	b.RichText = true
+	b.Text = "<font color='rgb(205,235,220)'><b>" .. t .. "</b></font>"
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 10
+	b.BorderSizePixel = 0
+	b.ZIndex = 15
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 
-    b.MouseLeave:Connect(function()
-        if b.TextColor3 ~= currentThemeColor then
-            TS:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(18, 18, 24)}):Play()
-            TS:Create(stroke, TweenInfo.new(0.2), {Transparency = 1}):Play()
-        end
-    end)
+	local colorBar = Instance.new("Frame", b)
+	colorBar.Name = "TabColorFrame"
+	colorBar.Size = UDim2.new(0, 4, 0.68, 0)
+	colorBar.Position = UDim2.new(0, 5, 0.16, 0)
+	colorBar.BackgroundColor3 = currentThemeColor
+	colorBar.BackgroundTransparency = 0.45
+	colorBar.BorderSizePixel = 0
+	colorBar.ZIndex = 16
+	Instance.new("UICorner", colorBar).CornerRadius = UDim.new(1, 0)
 
-    b.MouseButton1Click:Connect(function() 
-        Ck()
-        for k, v in pairs(Pgs) do v.Visible = (k == n) end 
-        for _, x in pairs(Sb:GetChildren()) do 
-            if x:IsA("TextButton") then 
-                x.TextColor3 = Color3.fromRGB(160, 160, 170)
-                TS:Create(x, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(18, 18, 24)}):Play()
-                local str = x:FindFirstChildOfClass("UIStroke")
-                if str then TS:Create(str, TweenInfo.new(0.2), {Transparency = 1}):Play() end
-            end 
-        end 
-        b.TextColor3 = currentThemeColor 
-        TS:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(32, 32, 45)}):Play()
-        TS:Create(stroke, TweenInfo.new(0.2), {Transparency = 0}):Play()
-    end) 
-    return b 
+	local stroke = Instance.new("UIStroke", b)
+	stroke.Thickness = 1
+	stroke.Transparency = 0.65
+	stroke.Color = currentThemeColor
+	table.insert(themeStrokes, stroke)
+
+	b.MouseEnter:Connect(function()
+		if activeTabName ~= n then
+			TS:Create(b, TweenInfo.new(0.2), {
+				BackgroundColor3 = currentButtonHoverBg,
+				BackgroundTransparency = 0.1
+			}):Play()
+			TS:Create(colorBar, TweenInfo.new(0.2), { BackgroundTransparency = 0.1 }):Play()
+		end
+	end)
+
+	b.MouseLeave:Connect(function()
+		if activeTabName ~= n then
+			TS:Create(b, TweenInfo.new(0.2), {
+				BackgroundColor3 = Color3.fromRGB(14, 46, 31),
+				BackgroundTransparency = 0.25
+			}):Play()
+			TS:Create(colorBar, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
+		end
+	end)
+
+	b.MouseButton1Click:Connect(function()
+		Ck()
+		activeTabName = n
+		for k, v in pairs(Pgs) do
+			v.Visible = (k == n)
+		end
+		refreshTabVisuals()
+	end)
+
+	table.insert(tabButtons, {
+		Button = b,
+		PageName = n,
+		RawTitle = t,
+		ColorBar = colorBar,
+		Stroke = stroke
+	})
+	return b
 end
 
 local hP = cPg("Home")
@@ -366,111 +691,154 @@ local thP = cPg("Themes")
 -- ====================================================================
 local Pr = Instance.new("Frame", hP)
 Pr.Size = UDim2.new(0.95, 0, 0, 115)
-Pr.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+Pr.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+Pr.BackgroundTransparency = 0.18
+Pr.ZIndex = 15
 Instance.new("UICorner", Pr).CornerRadius = UDim.new(0, 8)
-local pSt = Instance.new("UIStroke", Pr); pSt.Thickness = 1; pSt.Color = Color3.fromRGB(35, 35, 48)
+addLuxuryColorFrame(Pr, 4, 0.78)
+local pSt = Instance.new("UIStroke", Pr)
+pSt.Thickness = 1.2
+pSt.Color = currentThemeColor
+table.insert(themeStrokes, pSt)
+attachGradient360(pSt, 4.0)
 
 local Av = Instance.new("ImageLabel", Pr)
 Av.Size = UDim2.new(0, 65, 0, 65)
-Av.Position = UDim2.new(0, 15, 0.5, -32)
+Av.Position = UDim2.new(0, 18, 0.5, -32)
 Av.BackgroundTransparency = 1
+Av.ZIndex = 16
 Instance.new("UICorner", Av).CornerRadius = UDim.new(1, 0)
+local avStroke = Instance.new("UIStroke", Av)
+avStroke.Thickness = 1.5
+avStroke.Color = currentThemeColor
+table.insert(themeStrokes, avStroke)
 pcall(function() Av.Image = P:GetUserThumbnailAsync(L.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420) end)
 
 local uT = Instance.new("TextLabel", Pr)
-uT.Size = UDim2.new(1, -100, 0, 40)
-uT.Position = UDim2.new(0, 95, 0, 12)
+uT.Size = UDim2.new(1, -105, 0, 40)
+uT.Position = UDim2.new(0, 96, 0, 12)
 uT.RichText = true
-uT.Text = "Welcome <i>Executive</i>,\n<b><font color='rgb(212,175,55)'>" .. L.Name .. "</font></b>"
+uT.Text = "<font color='rgb(195,225,210)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>" .. L.Name .. "</b></font>"
 uT.TextColor3 = Color3.fromRGB(255, 255, 255)
 uT.Font = Enum.Font.GothamBold
 uT.TextSize = 13
 uT.BackgroundTransparency = 1
 uT.TextXAlignment = Enum.TextXAlignment.Left
+uT.ZIndex = 16
 
 local Div = Instance.new("Frame", Pr)
-Div.Size = UDim2.new(1, -110, 0, 1)
-Div.Position = UDim2.new(0, 95, 0, 56)
-Div.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+Div.Size = UDim2.new(1, -112, 0, 1)
+Div.Position = UDim2.new(0, 96, 0, 56)
+Div.BackgroundColor3 = currentThemeColor
+Div.BackgroundTransparency = 0.45
 Div.BorderSizePixel = 0
+Div.ZIndex = 16
+table.insert(accentColorFrames, Div)
 
 local liveTime = Instance.new("TextLabel", Pr)
-liveTime.Size = UDim2.new(1, -100, 0, 35)
-liveTime.Position = UDim2.new(0, 95, 0, 62)
+liveTime.Size = UDim2.new(1, -105, 0, 35)
+liveTime.Position = UDim2.new(0, 96, 0, 62)
 liveTime.RichText = true
-liveTime.Text = "🕒 <b>TIME:</b> --:--:--"
-liveTime.TextColor3 = currentThemeColor
-liveTime.Font = Enum.Font.Code
+liveTime.Text = "🕒 <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>LOCAL TIME:</b> --:--:--</font>"
+liveTime.TextColor3 = Color3.fromRGB(255, 255, 255)
+liveTime.Font = Enum.Font.GothamBold
 liveTime.TextSize = 12
 liveTime.BackgroundTransparency = 1
 liveTime.TextXAlignment = Enum.TextXAlignment.Left
+liveTime.ZIndex = 16
 
-task.spawn(function() 
-    while task.wait(0.5) do 
-        pcall(function() 
-            local LT = os.date("*t") 
-            liveTime.Text = string.format("🕒 <b>LOCAL TIME:</b> %02d:%02d:%02d", LT.hour, LT.min, LT.sec) 
-        end) 
-    end 
+task.spawn(function()
+	while task.wait(0.5) do
+		pcall(function()
+			local LT = os.date("*t")
+			liveTime.Text = string.format("🕒 <font color='rgb(%s)'><b>LOCAL TIME:</b> %02d:%02d:%02d</font>", toRgbStr(currentThemeColor), LT.hour, LT.min, LT.sec)
+		end)
+	end
 end)
 
 local sInfo = Instance.new("Frame", hP)
 sInfo.Size = UDim2.new(0.95, 0, 0, 75)
-sInfo.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+sInfo.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+sInfo.BackgroundTransparency = 0.18
+sInfo.ZIndex = 15
 Instance.new("UICorner", sInfo).CornerRadius = UDim.new(0, 8)
-local siSt = Instance.new("UIStroke", sInfo); siSt.Thickness = 1; siSt.Color = Color3.fromRGB(35, 35, 48)
+addLuxuryColorFrame(sInfo, 4, 0.72)
+local siSt = Instance.new("UIStroke", sInfo)
+siSt.Thickness = 1
+siSt.Color = currentThemeColor
+table.insert(themeStrokes, siSt)
 
 local siLbl = Instance.new("TextLabel", sInfo)
-siLbl.Size = UDim2.new(1, -20, 1, 0)
-siLbl.Position = UDim2.new(0, 12, 0, 0)
+siLbl.Size = UDim2.new(1, -24, 1, 0)
+siLbl.Position = UDim2.new(0, 16, 0, 0)
 siLbl.BackgroundTransparency = 1
 siLbl.RichText = true
-siLbl.Text = "🎮 <b>PLACE ID:</b> " .. game.PlaceId .. "\n📍 <b>JOB ID:</b> <font color='rgb(180,180,190)'>Click to copy</font>\n👥 <b>PLAYERS:</b> " .. #P:GetPlayers() .. " / " .. P.MaxPlayers
-siLbl.TextColor3 = Color3.fromRGB(240, 240, 245)
-siLbl.Font = Enum.Font.GothamMedium
+siLbl.Text = "🎮 <b>PLACE ID:</b> <font color='rgb(200,235,218)'>" .. game.PlaceId .. "</font>\n📍 <b>JOB ID:</b> <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><i>Click to copy</i></font>\n👥 <b>PLAYERS:</b> <font color='rgb(200,235,218)'>" .. #P:GetPlayers() .. " / " .. P.MaxPlayers .. "</font>"
+siLbl.TextColor3 = Color3.fromRGB(240, 250, 245)
+siLbl.Font = Enum.Font.GothamBold
 siLbl.TextSize = 11
 siLbl.TextXAlignment = Enum.TextXAlignment.Left
+siLbl.ZIndex = 16
 
 local siBtn = Instance.new("TextButton", sInfo)
 siBtn.Size = UDim2.new(1, 0, 1, 0)
 siBtn.BackgroundTransparency = 1
 siBtn.Text = ""
-siBtn.MouseButton1Click:Connect(function() 
-    Ck() 
-    if setclipboard then 
-        setclipboard(game.JobId) 
-        ShowNotif("Copy Info", "Job ID Copied!") 
-    end 
+siBtn.ZIndex = 17
+siBtn.MouseButton1Click:Connect(function()
+	Ck()
+	if setclipboard then
+		setclipboard(game.JobId)
+		ShowNotif("Copy Info", "Job ID Copied!")
+	end
 end)
 
 local dT = Instance.new("TextButton", hP)
 dT.Size = UDim2.new(0.95, 0, 0, 38)
-dT.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
-dT.Text = "✨ COPY DISCORD LINK"
+dT.BackgroundColor3 = Color3.fromRGB(16, 56, 39)
+dT.BackgroundTransparency = 0.12
+dT.RichText = true
+dT.Text = "✨ <font color='rgb(255,255,255)'><b>COPY DISCORD LINK</b></font>"
 dT.Font = Enum.Font.GothamBold
 dT.TextColor3 = Color3.fromRGB(255, 255, 255)
 dT.TextSize = 11
+dT.ZIndex = 15
 Instance.new("UICorner", dT).CornerRadius = UDim.new(0, 6)
-dT.MouseButton1Click:Connect(function() 
-    Ck() 
-    if setclipboard then 
-        setclipboard("https://discord.gg/cWcbAskEt") 
-        ShowNotif("Copy Info", "Discord Link Copied!") 
-    end 
+addLuxuryColorFrame(dT, 4, 0.68)
+local dtStroke = Instance.new("UIStroke", dT)
+dtStroke.Thickness = 1.2
+dtStroke.Color = currentThemeColor
+table.insert(themeStrokes, dtStroke)
+attachGradient360(dtStroke, 3.0)
+dT.MouseButton1Click:Connect(function()
+	Ck()
+	if setclipboard then
+		setclipboard("https://discord.gg/cWcbAskEt")
+		ShowNotif("Copy Info", "Discord Link Copied!")
+	end
 end)
 
--- Rules Section
-local function aR(t) 
-    local l = Instance.new("TextLabel", rP)
-    l.Size = UDim2.new(0.95, 0, 0, 30)
-    l.RichText = true
-    l.Text = " •  <b>" .. t .. "</b>"
-    l.TextColor3 = Color3.fromRGB(240, 240, 245)
-    l.Font = Enum.Font.GothamMedium
-    l.TextSize = 12
-    l.BackgroundTransparency = 1
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    aG(l) 
+-- Rules Section (RichText Elegan Tanpa UIStroke)
+local function aR(t)
+	local row = Instance.new("Frame", rP)
+	row.Size = UDim2.new(0.95, 0, 0, 32)
+	row.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+	row.BackgroundTransparency = 0.18
+	row.ZIndex = 15
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+	addLuxuryColorFrame(row, 3, 0.65)
+
+	local l = Instance.new("TextLabel", row)
+	l.Size = UDim2.new(1, -20, 1, 0)
+	l.Position = UDim2.new(0, 14, 0, 0)
+	l.RichText = true
+	l.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>◆</b></font>  <font color='rgb(240,250,245)'><b>" .. t .. "</b></font>"
+	l.TextColor3 = Color3.fromRGB(240, 250, 245)
+	l.Font = Enum.Font.GothamBold
+	l.TextSize = 11
+	l.BackgroundTransparency = 1
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.ZIndex = 16
 end
 aR("Script jangan diperjualbelikan!")
 aR("Respect All Members.")
@@ -483,52 +851,59 @@ aR("Warm regards - Developer by AnjaszRelaxz.")
 local sC = Instance.new("Frame", mP)
 sC.Size = UDim2.new(0.95, 0, 0, 40)
 sC.BackgroundTransparency = 1
+sC.ZIndex = 15
 
 local sB = Instance.new("TextBox", sC)
 sB.Size = UDim2.new(1, 0, 1, 0)
-sB.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+sB.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+sB.BackgroundTransparency = 0.18
 sB.PlaceholderText = "🔍 Cari script di sini..."
 sB.Text = ""
-sB.Font = Enum.Font.Gotham
+sB.Font = Enum.Font.GothamMedium
 sB.TextSize = 11
 sB.TextColor3 = Color3.fromRGB(255, 255, 255)
-sB.PlaceholderColor3 = Color3.fromRGB(120, 120, 130)
+sB.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+sB.ZIndex = 15
 Instance.new("UICorner", sB).CornerRadius = UDim.new(0, 6)
+addLuxuryColorFrame(sB, 4, 0.65)
 
 local sSt = Instance.new("UIStroke", sB)
 sSt.Color = currentThemeColor
-sSt.Thickness = 1
+sSt.Thickness = 1.2
+table.insert(themeStrokes, sSt)
+attachGradient360(sSt, 3.0)
 
 local sBts = {}
-local function aBt(pg, t, u) 
-    local b = Instance.new("TextButton", pg)
-    b.Size = UDim2.new(0.95, 0, 0, 38)
-    b.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
-    b.RichText = true
-    b.Text = "<b>" .. t .. "</b>"
-    b.TextColor3 = Color3.fromRGB(255, 255, 255)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 11
-    b.BorderSizePixel = 0
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    aG(b) 
-    addAdvancedHoverEffect(b)
-    
-    b.MouseButton1Click:Connect(function() 
-        Ck()
-        local cleanName = string.gsub(t, " %b{}", "")
-        cleanName = string.sub(cleanName, 1, 14) 
-        ShowNotif("Executing", cleanName .. " Loaded!") 
-        sL(u) 
-    end) 
-    table.insert(sBts, {Instance = b, SearchName = string.lower(t)}) 
+local function aBt(pg, t, u)
+	local b = Instance.new("TextButton", pg)
+	b.Size = UDim2.new(0.95, 0, 0, 38)
+	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
+	b.BackgroundTransparency = 0.16
+	b.RichText = true
+	b.Text = "<font color='rgb(245,255,250)'><b>" .. t .. "</b></font>"
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.BorderSizePixel = 0
+	b.ZIndex = 15
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	addAdvancedHoverEffect(b, true)
+
+	b.MouseButton1Click:Connect(function()
+		Ck()
+		local cleanName = string.gsub(t, " %b{}", "")
+		cleanName = string.sub(cleanName, 1, 14)
+		ShowNotif("Executing", cleanName .. " Loaded!")
+		sL(u)
+	end)
+	table.insert(sBts, { Instance = b, SearchName = string.lower(t) })
 end
 
-sB:GetPropertyChangedSignal("Text"):Connect(function() 
-    local sT = string.lower(sB.Text) 
-    for _, d in pairs(sBts) do 
-        d.Instance.Visible = (sT == "" or string.find(d.SearchName, sT, 1, true) ~= nil) 
-    end 
+sB:GetPropertyChangedSignal("Text"):Connect(function()
+	local sT = string.lower(sB.Text)
+	for _, d in pairs(sBts) do
+		d.Instance.Visible = (sT == "" or string.find(d.SearchName, sT, 1, true) ~= nil)
+	end
 end)
 
 aBt(mP, "KORN HUB (LT2) 🌳", "https://raw.githubusercontent.com/DevKron/Kron_Hub/refs/heads/main/version_1.0")
@@ -545,312 +920,325 @@ aBt(mP, "SC FLY 🚀", "https://pastebin.com/raw/MsL78SwX")
 aBt(mP, "ALL DANCE/EMOTE 💃", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
 
 -- ====================================================================
--- ⚡ FIXED PLAYER MOVEMENT & ULTRA STRICT ANTI-FLING CORE
+-- ⚡ FIXED PLAYER MOVEMENT & RIGID ANTI-FLING
 -- ====================================================================
-local _WS, _JP = 16, 50 
-local Nc, aFling, hA, espA = false, false, false, false
-local infJumpActive, bhopActive = false, false
-
 local function applyMovement()
-    pcall(function()
-        local char = L.Character
-        if char then
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            if hum and hum.Health > 0 then
-                hum.WalkSpeed = _WS
-                hum.UseJumpPower = true
-                hum.JumpPower = _JP
-                if hum:HasAttribute("JumpHeight") or pcall(function() return hum.JumpHeight end) then
-                    hum.JumpHeight = (_JP / 50) * 7.2
-                end
-            end
-        end
-    end)
+	local char = L.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then
+		hum.WalkSpeed = _WS
+		hum.UseJumpPower = true
+		hum.JumpPower = _JP
+	end
 end
 
--- Force Movement Lock Connection
-local function bindCharacter(char)
-    if not char then return end
-    local hum = char:WaitForChild("Humanoid", 5)
-    if hum then
-        applyMovement()
-        hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
-            if hum.WalkSpeed ~= _WS then hum.WalkSpeed = _WS end
-        end)
-        hum:GetPropertyChangedSignal("JumpPower"):Connect(function()
-            if hum.JumpPower ~= _JP then hum.JumpPower = _JP end
-        end)
-    end
+local function hookCharacter(char)
+	task.wait(0.2)
+	applyMovement()
 end
 
-if L.Character then bindCharacter(L.Character) end
-L.CharacterAdded:Connect(bindCharacter)
+if L.Character then
+	task.spawn(hookCharacter, L.Character)
+end
+L.CharacterAdded:Connect(hookCharacter)
 
--- Ultra Strict Real-time Loop (Anti-Fling + Ghost Collisions)
-R.Stepped:Connect(function()
-    pcall(function()
-        local char = L.Character
-        if not char then return end
+R.Heartbeat:Connect(function()
+	local char = L.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
 
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        local hrp = char:FindFirstChild("HumanoidRootPart")
+	if hum and hum.Health > 0 then
+		if hum.WalkSpeed ~= _WS then
+			hum.WalkSpeed = _WS
+		end
+		if hum.JumpPower ~= _JP then
+			hum.UseJumpPower = true
+			hum.JumpPower = _JP
+		end
+		if bhopActive and hum.FloorMaterial ~= Enum.Material.Air then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end
 
-        -- Constant Movement Override
-        if hum and hum.Health > 0 then
-            if hum.WalkSpeed ~= _WS then hum.WalkSpeed = _WS end
-            if hum.JumpPower ~= _JP then hum.UseJumpPower = true; hum.JumpPower = _JP end
-            if bhopActive and hum.FloorMaterial ~= Enum.Material.Air then
-                hum:ChangeState(Enum.HumanoidStateType.Jumping)
-            end
-        end
+	if aFling and hrp then
+		if hrp.AssemblyLinearVelocity.Magnitude > 45 then
+			hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+		end
+		if hrp.AssemblyAngularVelocity.Magnitude > 45 then
+			hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+		end
 
-        -- Strictly Enforced Anti-Fling & Proximity Anti-Touch Ghost
-        if aFling and hrp then
-            -- Reset Abnormal Rotational Velocity & Linear Fling Impulse
-            if hrp.AssemblyLinearVelocity.Magnitude > 45 then
-                hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
-            end
-            if hrp.AssemblyAngularVelocity.Magnitude > 45 then
-                hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-            end
+		local nearbyPlayerDetected = false
+		for _, player in pairs(P:GetPlayers()) do
+			if player ~= L and player.Character then
+				local pHrp = player.Character:FindFirstChild("HumanoidRootPart")
+				if pHrp and (pHrp.Position - hrp.Position).Magnitude <= 12 then
+					nearbyPlayerDetected = true
+					break
+				end
+			end
+		end
 
-            -- Instant Collision Drop when players are near avatar (<12 studs)
-            local nearbyPlayerDetected = false
-            for _, player in pairs(P:GetPlayers()) do
-                if player ~= L and player.Character then
-                    local pHrp = player.Character:FindFirstChild("HumanoidRootPart")
-                    if pHrp and (pHrp.Position - hrp.Position).Magnitude <= 12 then
-                        nearbyPlayerDetected = true
-                        break
-                    end
-                end
-            end
-
-            if nearbyPlayerDetected then
-                for _, part in pairs(char:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        part.CanCollide = false
-                    end
-                end
-            end
-        elseif Nc then
-            for _, part in pairs(char:GetDescendants()) do
-                if part:IsA("BasePart") then
-                    part.CanCollide = false
-                end
-            end
-        end
-    end)
+		if nearbyPlayerDetected then
+			for _, part in pairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+				end
+			end
+		end
+	elseif Nc then
+		for _, part in pairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
 end)
 
 U.JumpRequest:Connect(function()
-    if infJumpActive then
-        pcall(function()
-            local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
-            if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-        end)
-    end
+	if infJumpActive then
+		pcall(function()
+			local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end)
+	end
 end)
 
 -- Hitbox Adjuster Loop
-task.spawn(function() 
-    while task.wait(0.2) do 
-        pcall(function() 
-            for _, p in pairs(P:GetPlayers()) do 
-                if p ~= L and p.Character then 
-                    local hrp = p.Character:FindFirstChild("HumanoidRootPart") 
-                    if hrp then 
-                        if hA then 
-                            hrp.Size = Vector3.new(15, 15, 15)
-                            hrp.Transparency = 0.7
-                            hrp.BrickColor = BrickColor.new("Bright gold")
-                            hrp.CanCollide = false 
-                        else 
-                            hrp.Size = Vector3.new(2, 2, 1)
-                            hrp.Transparency = 1 
-                        end 
-                    end 
-                end 
-            end 
-        end) 
-    end 
+task.spawn(function()
+	while task.wait(0.2) do
+		pcall(function()
+			for _, p in pairs(P:GetPlayers()) do
+				if p ~= L and p.Character then
+					local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+					if hrp then
+						if hA then
+							hrp.Size = Vector3.new(15, 15, 15)
+							hrp.Transparency = 0.7
+							hrp.BrickColor = BrickColor.new("Bright green")
+							hrp.CanCollide = false
+						else
+							hrp.Size = Vector3.new(2, 2, 1)
+							hrp.Transparency = 1
+						end
+					end
+				end
+			end
+		end)
+	end
 end)
 
 -- ESP System
 local cache = {}
-local function removeESP(p) 
-    if cache[p] then 
-        pcall(function() 
-            if cache[p].H then cache[p].H:Destroy() end 
-            if cache[p].L then cache[p].L.Visible = false; cache[p].L:Remove() end 
-        end) 
-        cache[p] = nil 
-    end 
+local function removeESP(p)
+	if cache[p] then
+		pcall(function()
+			if cache[p].H then cache[p].H:Destroy() end
+			if cache[p].L then
+				cache[p].L.Visible = false
+				cache[p].L:Remove()
+			end
+		end)
+		cache[p] = nil
+	end
 end
 
-local function mESP() 
-    for _, p in pairs(P:GetPlayers()) do 
-        if p ~= L then 
-            if espA then 
-                if not cache[p] and p.Character then 
-                    local h = Instance.new("Highlight") 
-                    h.Name = "RLX_Cham"
-                    h.FillColor = currentThemeColor
-                    h.FillTransparency = 0.5
-                    h.OutlineColor = Color3.fromRGB(255, 255, 255)
-                    h.OutlineTransparency = 0
-                    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                    h.Parent = p.Character 
-                    
-                    local l = (Drawing and Drawing.new and Drawing.new("Line")) 
-                    if l then 
-                        l.Thickness = 1
-                        l.Color = currentThemeColor
-                    end 
-                    cache[p] = {H = h, L = l} 
-                end 
-            else 
-                removeESP(p) 
-            end 
-        end 
-    end 
+local function mESP()
+	for _, p in pairs(P:GetPlayers()) do
+		if p ~= L then
+			if espA then
+				if not cache[p] and p.Character then
+					local h = Instance.new("Highlight")
+					h.Name = "RLX_Cham"
+					h.FillColor = currentThemeColor
+					h.FillTransparency = 0.5
+					h.OutlineColor = Color3.fromRGB(255, 255, 255)
+					h.OutlineTransparency = 0
+					h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					h.Parent = p.Character
+
+					local l = (Drawing and Drawing.new and Drawing.new("Line"))
+					if l then
+						l.Thickness = 1
+						l.Color = currentThemeColor
+					end
+					cache[p] = { H = h, L = l }
+				end
+			else
+				removeESP(p)
+			end
+		end
+	end
 end
 
 P.PlayerRemoving:Connect(removeESP)
 
-R.RenderStepped:Connect(function() 
-    if not espA then return end 
-    for p, v in pairs(cache) do 
-        pcall(function() 
-            if p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChildOfClass("Humanoid") and p.Character.Humanoid.Health > 0 then 
-                local hrp = p.Character.HumanoidRootPart 
-                local pos, onScreen = C:WorldToViewportPoint(hrp.Position) 
-                if onScreen then 
-                    if v.L then 
-                        v.L.From = Vector2.new(C.ViewportSize.X / 2, C.ViewportSize.Y)
-                        v.L.To = Vector2.new(pos.X, pos.Y)
-                        v.L.Visible = true 
-                    end 
-                    if not p.Character:FindFirstChild("RLX_Cham") and v.H then 
-                        v.H.Parent = p.Character 
-                    end 
-                else 
-                    if v.L then v.L.Visible = false end 
-                end 
-            else 
-                if v.L then v.L.Visible = false end 
-            end 
-        end) 
-    end 
+R.RenderStepped:Connect(function()
+	if not espA then return end
+	for p, v in pairs(cache) do
+		pcall(function()
+			if p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChildOfClass("Humanoid") and p.Character.Humanoid.Health > 0 then
+				local hrp = p.Character.HumanoidRootPart
+				local pos, onScreen = C:WorldToViewportPoint(hrp.Position)
+				if onScreen then
+					if v.L then
+						v.L.From = Vector2.new(C.ViewportSize.X / 2, C.ViewportSize.Y)
+						v.L.To = Vector2.new(pos.X, pos.Y)
+						v.L.Visible = true
+					end
+					if not p.Character:FindFirstChild("RLX_Cham") and v.H then
+						v.H.Parent = p.Character
+					end
+				else
+					if v.L then v.L.Visible = false end
+				end
+			else
+				if v.L then v.L.Visible = false end
+			end
+		end)
+	end
 end)
 
--- Sliders Helper
-local function cSl(pg, n, mi, ma, it, cb) 
-    local f = Instance.new("Frame", pg)
-    f.Size = UDim2.new(0.95, 0, 0, 50)
-    f.BackgroundTransparency = 1 
-    
-    local l = Instance.new("TextLabel", f)
-    l.Size = UDim2.new(1, 0, 0, 18)
-    l.RichText = true
-    l.Text = "<b>" .. n .. " : <font color='rgb(212,175,55)'>" .. it .. "</font></b>"
-    l.TextColor3 = Color3.fromRGB(240, 240, 245)
-    l.BackgroundTransparency = 1
-    l.Font = Enum.Font.GothamBold
-    l.TextSize = 11
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    aG(l) 
-    
-    local br = Instance.new("Frame", f)
-    br.Size = UDim2.new(1, 0, 0, 8)
-    br.Position = UDim2.new(0, 0, 0, 24)
-    br.BackgroundColor3 = Color3.fromRGB(28, 28, 36)
-    Instance.new("UICorner", br).CornerRadius = UDim.new(0, 4) 
-    
-    local fl = Instance.new("Frame", br)
-    fl.Size = UDim2.new((it - mi) / (ma - mi), 0, 1, 0)
-    fl.BackgroundColor3 = currentThemeColor
-    Instance.new("UICorner", fl).CornerRadius = UDim.new(0, 4) 
-    
-    local function Up(i) 
-        local r = math.clamp((i.Position.X - br.AbsolutePosition.X) / br.AbsoluteSize.X, 0, 1) 
-        local v = math.floor(mi + (r * (ma - mi))) 
-        fl.Size = UDim2.new(r, 0, 1, 0) 
-        l.Text = "<b>" .. n .. " : <font color='rgb(212,175,55)'>" .. v .. "</font></b>" 
-        cb(v) 
-    end 
-    
-    local dg = false 
-    br.InputBegan:Connect(function(i) 
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then 
-            dg = true; Up(i) 
-        end 
-    end) 
-    U.InputChanged:Connect(function(i) 
-        if dg and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then 
-            Up(i) 
-        end 
-    end) 
-    U.InputEnded:Connect(function(i) 
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then 
-            dg = false 
-        end 
-    end) 
+-- Sliders Helper (Tanpa UIStroke pada Teks & Update Warna Tema)
+local sliderLabels = {}
+local sliderFills = {}
+
+local function cSl(pg, n, mi, ma, it, cb)
+	local currentVal = it
+	local f = Instance.new("Frame", pg)
+	f.Size = UDim2.new(0.95, 0, 0, 52)
+	f.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+	f.BackgroundTransparency = 0.18
+	f.ZIndex = 15
+	Instance.new("UICorner", f).CornerRadius = UDim.new(0, 6)
+	addLuxuryColorFrame(f, 3, 0.7)
+
+	local l = Instance.new("TextLabel", f)
+	l.Size = UDim2.new(1, -24, 0, 18)
+	l.Position = UDim2.new(0, 14, 0, 4)
+	l.RichText = true
+	l.Text = "<b>" .. n .. " : <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>" .. currentVal .. "</font></b>"
+	l.TextColor3 = Color3.fromRGB(245, 255, 250)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBold
+	l.TextSize = 11
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.ZIndex = 16
+
+	table.insert(sliderLabels, {
+		label = l,
+		title = n,
+		getValue = function() return currentVal end
+	})
+
+	local br = Instance.new("Frame", f)
+	br.Size = UDim2.new(1, -28, 0, 8)
+	br.Position = UDim2.new(0, 14, 0, 28)
+	br.BackgroundColor3 = Color3.fromRGB(24, 45, 35)
+	br.ZIndex = 16
+	Instance.new("UICorner", br).CornerRadius = UDim.new(0, 4)
+
+	local fl = Instance.new("Frame", br)
+	fl.Size = UDim2.new(math.clamp((it - mi) / (ma - mi), 0, 1), 0, 1, 0)
+	fl.BackgroundColor3 = currentThemeColor
+	fl.ZIndex = 17
+	Instance.new("UICorner", fl).CornerRadius = UDim.new(0, 4)
+	attachGradient360(fl, 2.5)
+	table.insert(sliderFills, fl)
+
+	local function Up(i)
+		local ratio = math.clamp((i.Position.X - br.AbsolutePosition.X) / br.AbsoluteSize.X, 0, 1)
+		local v = math.floor(mi + (ratio * (ma - mi)))
+		currentVal = v
+		TS:Create(fl, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.new(ratio, 0, 1, 0)
+		}):Play()
+		l.Text = "<b>" .. n .. " : <font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>" .. v .. "</font></b>"
+		cb(v)
+	end
+
+	local dg = false
+	br.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dg = true
+			Up(i)
+		end
+	end)
+	U.InputChanged:Connect(function(i)
+		if dg and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			Up(i)
+		end
+	end)
+	U.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dg = false
+		end
+	end)
 end
 
-cSl(pP, "WalkSpeed", 16, 250, 16, function(v) 
-    _WS = v
-    applyMovement() 
-end) 
+cSl(pP, "WalkSpeed", 16, 250, 16, function(v)
+	_WS = v
+	applyMovement()
+end)
 
-cSl(pP, "JumpPower", 50, 350, 50, function(v) 
-    _JP = v
-    applyMovement() 
+cSl(pP, "JumpPower", 50, 350, 50, function(v)
+	_JP = v
+	applyMovement()
 end)
 
 cSl(pP, "Camera FOV", 70, 120, 70, function(v)
-    C.FieldOfView = v
+	C.FieldOfView = v
 end)
 
 -- Toggles & Action Buttons
 local function cTgl(pg, t, default, cb)
-    local state = default or false
-    local b = Instance.new("TextButton", pg)
-    b.Size = UDim2.new(0.95, 0, 0, 36)
-    b.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
-    b.RichText = true
-    b.Text = "<b>" .. t .. " : <font color='" .. (state and "rgb(0,255,150)'>[ ON ]" or "rgb(255,50,50)'>[ OFF ]") .. "</font></b>"
-    b.TextColor3 = Color3.fromRGB(255, 255, 255)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 11
-    b.BorderSizePixel = 0
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    addAdvancedHoverEffect(b)
-    
-    b.MouseButton1Click:Connect(function()
-        Ck()
-        state = not state
-        b.Text = "<b>" .. t .. " : <font color='" .. (state and "rgb(0,255,150)'>[ ON ]" or "rgb(255,50,50)'>[ OFF ]") .. "</font></b>"
-        cb(state)
-    end)
-    return b
+	local state = default or false
+	local b = Instance.new("TextButton", pg)
+	b.Size = UDim2.new(0.95, 0, 0, 36)
+	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
+	b.BackgroundTransparency = 0.16
+	b.RichText = true
+	b.Text = "<b>" .. t .. " : <font color='" .. (state and "rgb(0,255,150)'>[ ON ]" or "rgb(255,80,95)'>[ OFF ]") .. "</font></b>"
+	b.TextColor3 = Color3.fromRGB(245, 255, 250)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.BorderSizePixel = 0
+	b.ZIndex = 15
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	addAdvancedHoverEffect(b, true)
+
+	b.MouseButton1Click:Connect(function()
+		Ck()
+		state = not state
+		b.Text = "<b>" .. t .. " : <font color='" .. (state and "rgb(0,255,150)'>[ ON ]" or "rgb(255,80,95)'>[ OFF ]") .. "</font></b>"
+		cb(state)
+	end)
+	return b
 end
 
-local function sBt(pg, t, fc) 
-    local b = Instance.new("TextButton", pg)
-    b.Size = UDim2.new(0.95, 0, 0, 36)
-    b.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
-    b.RichText = true
-    b.Text = "<b>" .. t .. "</b>"
-    b.TextColor3 = Color3.fromRGB(255, 255, 255)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 11
-    b.BorderSizePixel = 0
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    aG(b) 
-    addAdvancedHoverEffect(b)
-    b.MouseButton1Click:Connect(function() Ck(); fc() end)
-    return b
+local function sBt(pg, t, fc)
+	local b = Instance.new("TextButton", pg)
+	b.Size = UDim2.new(0.95, 0, 0, 36)
+	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
+	b.BackgroundTransparency = 0.16
+	b.RichText = true
+	b.Text = "<font color='rgb(245,255,250)'><b>" .. t .. "</b></font>"
+	b.TextColor3 = Color3.fromRGB(245, 255, 250)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 11
+	b.BorderSizePixel = 0
+	b.ZIndex = 15
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	addAdvancedHoverEffect(b, true)
+	b.MouseButton1Click:Connect(function()
+		Ck()
+		fc()
+	end)
+	return b
 end
 
 cTgl(pP, "Noclip", false, function(s) Nc = s; ShowNotif("Player", "Noclip: " .. tostring(s)) end)
@@ -861,42 +1249,42 @@ cTgl(pP, "Infinite Jump", false, function(s) infJumpActive = s; ShowNotif("Playe
 cTgl(pP, "Bunny Hop (Bhop)", false, function(s) bhopActive = s; ShowNotif("Player", "Bhop: " .. tostring(s)) end)
 
 sBt(pP, "🔓 Unlock Max Camera Zoom", function()
-    pcall(function()
-        L.CameraMaxZoomDistance = 999999
-        L.CameraMinZoomDistance = 0.5
-        ShowNotif("Player", "Max Zoom Unlocked!")
-    end)
+	pcall(function()
+		L.CameraMaxZoomDistance = 999999
+		L.CameraMinZoomDistance = 0.5
+		ShowNotif("Player", "Max Zoom Unlocked!")
+	end)
 end)
 
 sBt(pP, "🔄 Rejoin Server", function()
-    ShowNotif("Server", "Rejoining Server...")
-    task.wait(0.5)
-    pcall(function()
-        if #P:GetPlayers() <= 1 then
-            TS_Svc:Teleport(game.PlaceId, L)
-        else
-            TS_Svc:TeleportToPlaceInstance(game.PlaceId, game.JobId, L)
-        end
-    end)
+	ShowNotif("Server", "Rejoining Server...")
+	task.wait(0.5)
+	pcall(function()
+		if #P:GetPlayers() <= 1 then
+			TS_Svc:Teleport(game.PlaceId, L)
+		else
+			TS_Svc:TeleportToPlaceInstance(game.PlaceId, game.JobId, L)
+		end
+	end)
 end)
 
 sBt(pP, "🌀 Server Hop (Pindah Server)", function()
-    ShowNotif("Server", "Finding another server...")
-    task.spawn(function()
-        local success, servers = pcall(function()
-            return H:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
-        end)
-        if success and servers and servers.data then
-            for _, srv in ipairs(servers.data) do
-                if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then
-                    ShowNotif("Server", "Teleporting to new server...")
-                    TS_Svc:TeleportToPlaceInstance(game.PlaceId, srv.id, L)
-                    return
-                end
-            end
-        end
-        ShowNotif("Error", "No other servers found!")
-    end)
+	ShowNotif("Server", "Finding another server...")
+	task.spawn(function()
+		local success, servers = pcall(function()
+			return H:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
+		end)
+		if success and servers and servers.data then
+			for _, srv in ipairs(servers.data) do
+				if srv.id ~= game.JobId and srv.playing < srv.maxPlayers then
+					ShowNotif("Server", "Teleporting to new server...")
+					TS_Svc:TeleportToPlaceInstance(game.PlaceId, srv.id, L)
+					return
+				end
+			end
+		end
+		ShowNotif("Error", "No other servers found!")
+	end)
 end)
 
 -- ====================================================================
@@ -905,81 +1293,186 @@ end)
 local antiAfkConn = nil
 
 cTgl(sToolsP, "🛡️ Anti-AFK (Prevent Kick)", false, function(s)
-    if s then
-        antiAfkConn = L.Idled:Connect(function()
-            VU:Button2Down(Vector2.new(0,0), C.CFrame)
-            task.wait(1)
-            VU:Button2Up(Vector2.new(0,0), C.CFrame)
-        end)
-        ShowNotif("Server Tools", "Anti-AFK Enabled!")
-    else
-        if antiAfkConn then 
-            antiAfkConn:Disconnect() 
-            antiAfkConn = nil 
-        end
-        ShowNotif("Server Tools", "Anti-AFK Disabled!")
-    end
+	if s then
+		antiAfkConn = L.Idled:Connect(function()
+			VU:Button2Down(Vector2.new(0, 0), C.CFrame)
+			task.wait(1)
+			VU:Button2Up(Vector2.new(0, 0), C.CFrame)
+		end)
+		ShowNotif("Server Tools", "Anti-AFK Enabled!")
+	else
+		if antiAfkConn then
+			antiAfkConn:Disconnect()
+			antiAfkConn = nil
+		end
+		ShowNotif("Server Tools", "Anti-AFK Disabled!")
+	end
 end)
 
 sBt(sToolsP, "🚀 FPS Booster / Lag Reducer", function()
-    pcall(function()
-        Ltg.GlobalShadows = false
-        Ltg.FogEnd = 9e9
-        for _, obj in pairs(game:GetDescendants()) do
-            if obj:IsA("BasePart") then
-                obj.Material = Enum.Material.Plastic
-                obj.Reflectance = 0
-            elseif obj:IsA("Decal") or obj:IsA("Texture") then
-                obj.Transparency = 1
-            elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") then
-                obj.Enabled = false
-            end
-        end
-        ShowNotif("Performance", "FPS Boosted & Textures Cleared!")
-    end)
+	pcall(function()
+		Ltg.GlobalShadows = false
+		Ltg.FogEnd = 9e9
+		for _, obj in pairs(game:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				obj.Material = Enum.Material.Plastic
+				obj.Reflectance = 0
+			elseif obj:IsA("Decal") or obj:IsA("Texture") then
+				obj.Transparency = 1
+			elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Smoke") or obj:IsA("Fire") then
+				obj.Enabled = false
+			end
+		end
+		ShowNotif("Performance", "FPS Boosted & Textures Cleared!")
+	end)
 end)
 
 sBt(sToolsP, "🧹 Clear Workspace Effects", function()
-    pcall(function()
-        for _, v in pairs(workspace:GetDescendants()) do
-            if v:IsA("ParticleEmitter") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
-                v:Destroy()
-            end
-        end
-        ShowNotif("Performance", "Workspace Particle Effects Cleared!")
-    end)
+	pcall(function()
+		for _, v in pairs(workspace:GetDescendants()) do
+			if v:IsA("ParticleEmitter") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
+				v:Destroy()
+			end
+		end
+		ShowNotif("Performance", "Workspace Particle Effects Cleared!")
+	end)
 end)
 
 -- ====================================================================
--- 🎨 UI PERSONALIZATION & THEMES
+-- 🎨 THEMES, COLOR SWITCHER, TRANSPARENCY & SNOW PARTICLE CONTROL
 -- ====================================================================
-local function applyTheme(color, themeName)
-    currentThemeColor = color
-    MS.Color = color
-    sSt.Color = color
-    
-    for _, btn in pairs(SG:GetDescendants()) do
-        if btn:IsA("TextButton") or btn:IsA("TextLabel") then
-            local stroke = btn:FindFirstChildOfClass("UIStroke")
-            if stroke then stroke.Color = color end
-        end
-    end
+local function applyAccentAndTheme(mainColor, accentBarColor, tabBgColor, hoverBgColor, labelName)
+	currentThemeColor = mainColor
+	currentAccentGreen = accentBarColor
+	currentTabActiveBg = tabBgColor
+	currentButtonHoverBg = hoverBgColor
 
-    for _, p in pairs(Pgs) do
-        p.ScrollBarImageColor3 = color
-    end
+	local hex = toRgbStr(currentThemeColor)
 
-    ShowNotif("Theme Changed", "Theme set to: " .. themeName)
+	-- Update frame, toggle, close X, header & stats
+	MS.Color = currentThemeColor
+	tgStroke.Color = currentThemeColor
+	sSt.Color = currentThemeColor
+	CB.TextColor3 = currentThemeColor
+	Tg.Text = "<b><font color='rgb(" .. hex .. ")'>RLX</font> HUB 🕊️</b>"
+	TB.Text = "  <font color='rgb(" .. hex .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE GLASS EDITION</i></font>"
+	uT.Text = "<font color='rgb(195,225,210)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. hex .. ")'><b>" .. L.Name .. "</b></font>"
+	liveTime.Text = string.format("🕒 <font color='rgb(%s)'><b>LOCAL TIME:</b> --:--:--</font>", hex)
+	updateStatsLabel()
+
+	-- Update all color frames & strokes
+	for _, frameBar in ipairs(accentColorFrames) do
+		if frameBar and frameBar.Parent then
+			frameBar.BackgroundColor3 = currentAccentGreen
+		end
+	end
+
+	for _, st in ipairs(themeStrokes) do
+		if st and st.Parent then
+			st.Color = currentThemeColor
+		end
+	end
+
+	-- Update slider labels & fills
+	for _, slData in ipairs(sliderLabels) do
+		if slData.label and slData.label.Parent then
+			slData.label.Text = "<b>" .. slData.title .. " : <font color='rgb(" .. hex .. ")'>" .. tostring(slData.getValue()) .. "</font></b>"
+		end
+	end
+
+	for _, flBar in ipairs(sliderFills) do
+		if flBar and flBar.Parent then
+			flBar.BackgroundColor3 = currentThemeColor
+		end
+	end
+
+	-- Update snow particles
+	for _, flakeData in ipairs(snowFlakes) do
+		if flakeData.ui and flakeData.ui.Parent then
+			flakeData.ui.BackgroundColor3 = flakeData.isAccent and currentThemeColor or Color3.fromRGB(240, 255, 248)
+		end
+	end
+
+	-- Update scrollbars, active ESP & active tab
+	for _, p in pairs(Pgs) do
+		p.ScrollBarImageColor3 = currentThemeColor
+	end
+	Sb.ScrollBarImageColor3 = currentThemeColor
+
+	for _, v in pairs(cache) do
+		pcall(function()
+			if v.H then v.H.FillColor = currentThemeColor end
+			if v.L then v.L.Color = currentThemeColor end
+		end)
+	end
+
+	refreshTabVisuals()
+	refreshAllGradients()
+	ShowNotif("Themes Updated", labelName .. " Applied!")
 end
 
-sBt(thP, "🥇 Gold Executive (Default)", function() applyTheme(Color3.fromRGB(212, 175, 55), "Gold Executive") end)
-sBt(thP, "💜 Neon Purple / Cyberpunk", function() applyTheme(Color3.fromRGB(170, 0, 255), "Neon Purple") end)
-sBt(thP, "🩵 Cyber Cyan / Ice Blue", function() applyTheme(Color3.fromRGB(0, 220, 255), "Cyber Cyan") end)
-sBt(thP, "🔴 Dark Crimson / Sith Red", function() applyTheme(Color3.fromRGB(255, 30, 60), "Dark Crimson") end)
-sBt(thP, "🟢 Emerald Green", function() applyTheme(Color3.fromRGB(0, 230, 118), "Emerald Green") end)
+sBt(thP, "🟢 Emerald Luxury Green", function()
+	applyAccentAndTheme(
+		Color3.fromRGB(0, 230, 118),
+		Color3.fromRGB(0, 230, 118),
+		Color3.fromRGB(16, 78, 48),
+		Color3.fromRGB(18, 62, 40),
+		"Emerald Luxury Green"
+	)
+end)
 
-cSl(thP, "UI Transparency", 0, 8, 0, function(v)
-    M.BackgroundTransparency = v / 10
+sBt(thP, "🥇 Gold Executive", function()
+	applyAccentAndTheme(
+		Color3.fromRGB(228, 185, 65),
+		Color3.fromRGB(0, 230, 118),
+		Color3.fromRGB(22, 74, 48),
+		Color3.fromRGB(28, 58, 38),
+		"Gold Executive"
+	)
+end)
+
+sBt(thP, "🩵 Cyber Cyan", function()
+	applyAccentAndTheme(
+		Color3.fromRGB(0, 225, 255),
+		Color3.fromRGB(25, 235, 145),
+		Color3.fromRGB(14, 72, 56),
+		Color3.fromRGB(16, 58, 52),
+		"Cyber Cyan"
+	)
+end)
+
+sBt(thP, "💜 Neon Purple", function()
+	applyAccentAndTheme(
+		Color3.fromRGB(185, 75, 255),
+		Color3.fromRGB(35, 235, 140),
+		Color3.fromRGB(24, 58, 68),
+		Color3.fromRGB(28, 48, 60),
+		"Neon Purple"
+	)
+end)
+
+sBt(thP, "🔴 Dark Crimson", function()
+	applyAccentAndTheme(
+		Color3.fromRGB(255, 65, 95),
+		Color3.fromRGB(0, 230, 118),
+		Color3.fromRGB(18, 70, 44),
+		Color3.fromRGB(32, 46, 38),
+		"Dark Crimson"
+	)
+end)
+
+cTgl(thP, "❄️ Particle Salju (Snow)", true, function(state)
+	setSnowEnabled(state)
+	ShowNotif("Snow Particle", state and "Salju Diaktifkan!" or "Salju Dimatikan!")
+end)
+
+cSl(thP, "Frame Transparansi (%)", 0, 75, 22, function(v)
+	defaultFrameTransparency = math.clamp(v / 100, 0, 0.85)
+	if M.Visible then
+		TS:Create(M, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = defaultFrameTransparency
+		}):Play()
+	end
 end)
 
 -- ====================================================================
@@ -988,49 +1481,49 @@ end)
 local timeConnection = nil
 
 local function forceLockTime(targetTime)
-    if timeConnection then 
-        timeConnection:Disconnect() 
-        timeConnection = nil 
-    end
-    
-    Ltg.ClockTime = targetTime
-    timeConnection = R.RenderStepped:Connect(function()
-        if Ltg.ClockTime ~= targetTime then
-            Ltg.ClockTime = targetTime
-        end
-    end)
+	if timeConnection then
+		timeConnection:Disconnect()
+		timeConnection = nil
+	end
+
+	Ltg.ClockTime = targetTime
+	timeConnection = R.RenderStepped:Connect(function()
+		if Ltg.ClockTime ~= targetTime then
+			Ltg.ClockTime = targetTime
+		end
+	end)
 end
 
-sBt(lP, "Morning / Pagi 🌅", function() 
-    forceLockTime(6) 
-    ShowNotif("Lighting", "Time Locked to Morning (06:00)") 
+sBt(lP, "Morning / Pagi 🌅", function()
+	forceLockTime(6)
+	ShowNotif("Lighting", "Time Locked to Morning (06:00)")
 end)
 
-sBt(lP, "Day / Siang ☀️", function() 
-    forceLockTime(12) 
-    ShowNotif("Lighting", "Time Locked to Day (12:00)") 
+sBt(lP, "Day / Siang ☀️", function()
+	forceLockTime(12)
+	ShowNotif("Lighting", "Time Locked to Day (12:00)")
 end)
 
-sBt(lP, "Sunset / Sore 🌇", function() 
-    forceLockTime(17.5) 
-    ShowNotif("Lighting", "Time Locked to Sunset (17:30)") 
+sBt(lP, "Sunset / Sore 🌇", function()
+	forceLockTime(17.5)
+	ShowNotif("Lighting", "Time Locked to Sunset (17:30)")
 end)
 
-sBt(lP, "Night / Malam 🌙", function() 
-    forceLockTime(0) 
-    ShowNotif("Lighting", "Time Locked to Night (00:00)") 
+sBt(lP, "Night / Malam 🌙", function()
+	forceLockTime(0)
+	ShowNotif("Lighting", "Time Locked to Night (00:00)")
 end)
 
-sBt(lP, "Fullbright Mode 💡", function() 
-    if timeConnection then 
-        timeConnection:Disconnect() 
-        timeConnection = nil 
-    end
-    Ltg.Brightness = 2
-    Ltg.ClockTime = 14
-    Ltg.FogEnd = 100000
-    Ltg.GlobalShadows = false
-    ShowNotif("Lighting", "Fullbright Activated!") 
+sBt(lP, "Fullbright Mode 💡", function()
+	if timeConnection then
+		timeConnection:Disconnect()
+		timeConnection = nil
+	end
+	Ltg.Brightness = 2
+	Ltg.ClockTime = 14
+	Ltg.FogEnd = 100000
+	Ltg.GlobalShadows = false
+	ShowNotif("Lighting", "Fullbright Activated!")
 end)
 
 -- ====================================================================
@@ -1042,88 +1535,84 @@ local cinSpeed = 1
 local cinMode = "Orbit"
 
 local function stopCinematic()
-    cinActive = false
-    if cinConn then
-        cinConn:Disconnect()
-        cinConn = nil
-    end
-    C.CameraType = Enum.CameraType.Custom
-    if L.Character and L.Character:FindFirstChildOfClass("Humanoid") then
-        C.CameraSubject = L.Character:FindFirstChildOfClass("Humanoid")
-    end
-    ShowNotif("Cinematic", "Cinematic Stopped!")
+	cinActive = false
+	if cinConn then
+		cinConn:Disconnect()
+		cinConn = nil
+	end
+	C.CameraType = Enum.CameraType.Custom
+	if L.Character and L.Character:FindFirstChildOfClass("Humanoid") then
+		C.CameraSubject = L.Character:FindFirstChildOfClass("Humanoid")
+	end
+	ShowNotif("Cinematic", "Cinematic Stopped!")
 end
 
 local function playCinematic()
-    stopCinematic()
-    cinActive = true
-    
-    local char = L.Character
-    if not char or not char:FindFirstChild("HumanoidRootPart") then 
-        ShowNotif("Error", "Character not found!") 
-        return 
-    end
-    
-    local hrp = char.HumanoidRootPart
-    C.CameraType = Enum.CameraType.Scriptable
-    local angle = 0
-    local distance = 15
-    local height = 5
+	stopCinematic()
+	cinActive = true
 
-    ShowNotif("Cinematic", "Playing: " .. cinMode)
+	local char = L.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then
+		ShowNotif("Error", "Character not found!")
+		return
+	end
 
-    cinConn = R.RenderStepped:Connect(function(dt)
-        if not cinActive or not hrp then stopCinematic() return end
-        
-        angle = angle + (dt * cinSpeed * 0.8)
+	local hrp = char.HumanoidRootPart
+	C.CameraType = Enum.CameraType.Scriptable
+	local angle = 0
+	local distance = 15
+	local height = 5
 
-        if cinMode == "Orbit" then
-            local offset = Vector3.new(math.cos(angle) * distance, height, math.sin(angle) * distance)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2, 0))
+	ShowNotif("Cinematic", "Playing: " .. cinMode)
 
-        elseif cinMode == "Zoom In/Out" then
-            local currentDist = 8 + math.sin(angle) * 12
-            local offset = Vector3.new(0, height, currentDist)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2, 0))
+	cinConn = R.RenderStepped:Connect(function(dt)
+		if not cinActive or not hrp then
+			stopCinematic()
+			return
+		end
 
-        elseif cinMode == "Pan Horizontal" then
-            local panX = math.sin(angle) * 20
-            local offset = Vector3.new(panX, height, 15)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2, 0))
+		angle = angle + (dt * cinSpeed * 0.8)
 
-        elseif cinMode == "Spiral Flythrough" then
-            local spiralRadius = math.clamp(22 - (math.sin(angle) * 8), 6, 28)
-            local offset = Vector3.new(math.cos(angle) * spiralRadius, height + math.sin(angle * 2) * 4, math.sin(angle) * spiralRadius)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position)
-
-        elseif cinMode == "Low Angle Track" then
-            local offset = Vector3.new(math.cos(angle) * 12, 1.2, math.sin(angle) * 12)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 3, 0))
-
-        elseif cinMode == "Birds Eye View" then
-            local offset = Vector3.new(math.cos(angle) * 8, 30, math.sin(angle) * 8)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position)
-
-        elseif cinMode == "Dramatic Slow Pan" then
-            local panOffset = Vector3.new(math.cos(angle * 0.3) * 18, 3 + math.sin(angle * 0.3) * 2, math.sin(angle * 0.3) * 18)
-            C.CFrame = CFrame.new(hrp.Position + panOffset, hrp.Position + Vector3.new(0, 1.5, 0))
-
-        elseif cinMode == "Target Lock Focus" then
-            local focusDist = 6 + math.cos(angle * 1.5) * 3
-            local offset = Vector3.new(math.sin(angle) * focusDist, 2.5, math.cos(angle) * focusDist)
-            C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2.5, 0))
-        end
-    end)
+		if cinMode == "Orbit" then
+			local offset = Vector3.new(math.cos(angle) * distance, height, math.sin(angle) * distance)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2, 0))
+		elseif cinMode == "Zoom In/Out" then
+			local currentDist = 8 + math.sin(angle) * 12
+			local offset = Vector3.new(0, height, currentDist)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2, 0))
+		elseif cinMode == "Pan Horizontal" then
+			local panX = math.sin(angle) * 20
+			local offset = Vector3.new(panX, height, 15)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2, 0))
+		elseif cinMode == "Spiral Flythrough" then
+			local spiralRadius = math.clamp(22 - (math.sin(angle) * 8), 6, 28)
+			local offset = Vector3.new(math.cos(angle) * spiralRadius, height + math.sin(angle * 2) * 4, math.sin(angle) * spiralRadius)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position)
+		elseif cinMode == "Low Angle Track" then
+			local offset = Vector3.new(math.cos(angle) * 12, 1.2, math.sin(angle) * 12)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 3, 0))
+		elseif cinMode == "Birds Eye View" then
+			local offset = Vector3.new(math.cos(angle) * 8, 30, math.sin(angle) * 8)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position)
+		elseif cinMode == "Dramatic Slow Pan" then
+			local panOffset = Vector3.new(math.cos(angle * 0.3) * 18, 3 + math.sin(angle * 0.3) * 2, math.sin(angle * 0.3) * 18)
+			C.CFrame = CFrame.new(hrp.Position + panOffset, hrp.Position + Vector3.new(0, 1.5, 0))
+		elseif cinMode == "Target Lock Focus" then
+			local focusDist = 6 + math.cos(angle * 1.5) * 3
+			local offset = Vector3.new(math.sin(angle) * focusDist, 2.5, math.cos(angle) * focusDist)
+			C.CFrame = CFrame.new(hrp.Position + offset, hrp.Position + Vector3.new(0, 2.5, 0))
+		end
+	end)
 end
 
 local function cCinBtn(modeName)
-    sBt(cP, "Mode: " .. modeName .. " 🎥", function()
-        cinMode = modeName
-        ShowNotif("Cinematic", "Selected: " .. modeName)
-        if cinActive then
-            playCinematic()
-        end
-    end)
+	sBt(cP, "Mode: " .. modeName .. " 🎥", function()
+		cinMode = modeName
+		ShowNotif("Cinematic", "Selected: " .. modeName)
+		if cinActive then
+			playCinematic()
+		end
+	end)
 end
 
 cCinBtn("Orbit")
@@ -1136,139 +1625,139 @@ cCinBtn("Dramatic Slow Pan")
 cCinBtn("Target Lock Focus")
 
 cSl(cP, "Cinematic Speed", 1, 10, 1, function(v)
-    cinSpeed = v
+	cinSpeed = v
 end)
 
 sBt(cP, "▶️ PLAY CINEMATIC", function()
-    playCinematic()
+	playCinematic()
 end)
 
 sBt(cP, "⏹️ STOP CINEMATIC", function()
-    stopCinematic()
+	stopCinematic()
 end)
 
 L.CharacterAdded:Connect(function()
-    if cinActive then
-        stopCinematic()
-    end
+	if cinActive then
+		stopCinematic()
+	end
 end)
 
 -- ====================================================================
 -- 📺 VISUAL SCREEN SYSTEM
 -- ====================================================================
 local function resetVisuals()
-    for _, child in pairs(Ltg:GetChildren()) do
-        if string.find(child.Name, "RLX_") then
-            pcall(function() child:Destroy() end)
-        end
-    end
+	for _, child in pairs(Ltg:GetChildren()) do
+		if string.find(child.Name, "RLX_") then
+			pcall(function() child:Destroy() end)
+		end
+	end
 
-    if SG:FindFirstChild("RLX_CinemaBarsContainer") then
-        pcall(function() SG.RLX_CinemaBarsContainer:Destroy() end)
-    end
+	if SG:FindFirstChild("RLX_CinemaBarsContainer") then
+		pcall(function() SG.RLX_CinemaBarsContainer:Destroy() end)
+	end
 
-    ShowNotif("Visual Screen", "Visual Reset to Normal!")
+	ShowNotif("Visual Screen", "Visual Reset to Normal!")
 end
 
 local function getOrCreateCC()
-    local cc = Ltg:FindFirstChild("RLX_ColorCorrection")
-    if not cc then
-        cc = Instance.new("ColorCorrectionEffect")
-        cc.Name = "RLX_ColorCorrection"
-        cc.Parent = Ltg
-    end
-    return cc
+	local cc = Ltg:FindFirstChild("RLX_ColorCorrection")
+	if not cc then
+		cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "RLX_ColorCorrection"
+		cc.Parent = Ltg
+	end
+	return cc
 end
 
 local function getOrCreateBloom()
-    local b = Ltg:FindFirstChild("RLX_Bloom")
-    if not b then
-        b = Instance.new("BloomEffect")
-        b.Name = "RLX_Bloom"
-        b.Parent = Ltg
-    end
-    return b
+	local b = Ltg:FindFirstChild("RLX_Bloom")
+	if not b then
+		b = Instance.new("BloomEffect")
+		b.Name = "RLX_Bloom"
+		b.Parent = Ltg
+	end
+	return b
 end
 
 local function applyHDRealistic()
-    resetVisuals()
-    local cc = getOrCreateCC()
-    cc.Brightness = 0.05
-    cc.Contrast = 0.25
-    cc.Saturation = 0.35
-    cc.TintColor = Color3.fromRGB(255, 248, 235)
+	resetVisuals()
+	local cc = getOrCreateCC()
+	cc.Brightness = 0.05
+	cc.Contrast = 0.25
+	cc.Saturation = 0.35
+	cc.TintColor = Color3.fromRGB(255, 248, 235)
 
-    local bloom = getOrCreateBloom()
-    bloom.Intensity = 0.6
-    bloom.Size = 24
-    bloom.Threshold = 0.8
-    ShowNotif("Visual Screen", "HD Realistic Applied!")
+	local bloom = getOrCreateBloom()
+	bloom.Intensity = 0.6
+	bloom.Size = 24
+	bloom.Threshold = 0.8
+	ShowNotif("Visual Screen", "HD Realistic Applied!")
 end
 
 local function applyCinematicMovie()
-    resetVisuals()
-    local cc = getOrCreateCC()
-    cc.Brightness = -0.02
-    cc.Contrast = 0.3
-    cc.Saturation = -0.15
-    cc.TintColor = Color3.fromRGB(250, 240, 220)
+	resetVisuals()
+	local cc = getOrCreateCC()
+	cc.Brightness = -0.02
+	cc.Contrast = 0.3
+	cc.Saturation = -0.15
+	cc.TintColor = Color3.fromRGB(250, 240, 220)
 
-    local container = Instance.new("Frame", SG)
-    container.Name = "RLX_CinemaBarsContainer"
-    container.Size = UDim2.new(1, 0, 1, 0)
-    container.BackgroundTransparency = 1
-    container.ZIndex = 9999
+	local container = Instance.new("Frame", SG)
+	container.Name = "RLX_CinemaBarsContainer"
+	container.Size = UDim2.new(1, 0, 1, 0)
+	container.BackgroundTransparency = 1
+	container.ZIndex = 9999
 
-    local topBar = Instance.new("Frame", container)
-    topBar.Name = "TopBar"
-    topBar.Size = UDim2.new(1, 0, 0, 50)
-    topBar.Position = UDim2.new(0, 0, 0, 0)
-    topBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    topBar.BorderSizePixel = 0
+	local topBar = Instance.new("Frame", container)
+	topBar.Name = "TopBar"
+	topBar.Size = UDim2.new(1, 0, 0, 50)
+	topBar.Position = UDim2.new(0, 0, 0, 0)
+	topBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	topBar.BorderSizePixel = 0
 
-    local bottomBar = Instance.new("Frame", container)
-    bottomBar.Name = "BottomBar"
-    bottomBar.Size = UDim2.new(1, 0, 0, 50)
-    bottomBar.Position = UDim2.new(0, 0, 1, -50)
-    bottomBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    bottomBar.BorderSizePixel = 0
+	local bottomBar = Instance.new("Frame", container)
+	bottomBar.Name = "BottomBar"
+	bottomBar.Size = UDim2.new(1, 0, 0, 50)
+	bottomBar.Position = UDim2.new(0, 0, 1, -50)
+	bottomBar.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	bottomBar.BorderSizePixel = 0
 
-    ShowNotif("Visual Screen", "Cinematic Movie Lens Applied!")
+	ShowNotif("Visual Screen", "Cinematic Movie Lens Applied!")
 end
 
 local function applyBlackAndWhite()
-    resetVisuals()
-    local cc = getOrCreateCC()
-    cc.Brightness = 0
-    cc.Contrast = 0.4
-    cc.Saturation = -1
-    cc.TintColor = Color3.fromRGB(255, 255, 255)
-    ShowNotif("Visual Screen", "Black & White Applied!")
+	resetVisuals()
+	local cc = getOrCreateCC()
+	cc.Brightness = 0
+	cc.Contrast = 0.4
+	cc.Saturation = -1
+	cc.TintColor = Color3.fromRGB(255, 255, 255)
+	ShowNotif("Visual Screen", "Black & White Applied!")
 end
 
 local function applyCyberpunk()
-    resetVisuals()
-    local cc = getOrCreateCC()
-    cc.Brightness = 0.02
-    cc.Contrast = 0.35
-    cc.Saturation = 0.5
-    cc.TintColor = Color3.fromRGB(230, 200, 255)
+	resetVisuals()
+	local cc = getOrCreateCC()
+	cc.Brightness = 0.02
+	cc.Contrast = 0.35
+	cc.Saturation = 0.5
+	cc.TintColor = Color3.fromRGB(230, 200, 255)
 
-    local bloom = getOrCreateBloom()
-    bloom.Intensity = 1.2
-    bloom.Size = 30
-    bloom.Threshold = 0.6
-    ShowNotif("Visual Screen", "Cyberpunk Neon Applied!")
+	local bloom = getOrCreateBloom()
+	bloom.Intensity = 1.2
+	bloom.Size = 30
+	bloom.Threshold = 0.6
+	ShowNotif("Visual Screen", "Cyberpunk Neon Applied!")
 end
 
 local function applyVHS()
-    resetVisuals()
-    local cc = getOrCreateCC()
-    cc.Brightness = 0.08
-    cc.Contrast = 0.15
-    cc.Saturation = -0.3
-    cc.TintColor = Color3.fromRGB(240, 230, 210)
-    ShowNotif("Visual Screen", "VHS Vintage Applied!")
+	resetVisuals()
+	local cc = getOrCreateCC()
+	cc.Brightness = 0.08
+	cc.Contrast = 0.15
+	cc.Saturation = -0.3
+	cc.TintColor = Color3.fromRGB(240, 230, 210)
+	ShowNotif("Visual Screen", "VHS Vintage Applied!")
 end
 
 sBt(vP, "✨ HD Realistic / Ultra Graphics", applyHDRealistic)
@@ -1281,7 +1770,7 @@ sBt(vP, "🔄 Reset Visual (Semula)", resetVisuals)
 -- ====================================================================
 -- 🖱️ TAB NAVIGATION INITIALIZATION
 -- ====================================================================
-local hTab = cTb("HOME 🏠", "Home")
+cTb("HOME 🏠", "Home")
 cTb("RULES 📜", "Rules")
 cTb("MAINSCRIP ⚡", "MainScrip")
 cTb("PLAYER ⚙️", "Player")
@@ -1291,14 +1780,18 @@ cTb("VISUAL 📺", "Visual")
 cTb("TOOLS 🌐", "ServerTools")
 cTb("THEMES 🎨", "Themes")
 
-hTab.TextColor3 = currentThemeColor
+activeTabName = "Home"
 Pgs.Home.Visible = true
 M.Visible = false
-aG(Tg) 
+refreshTabVisuals()
+aG(Tg)
 
-P.PlayerAdded:Connect(function() 
-    if espA then task.wait(0.5); mESP() end 
+P.PlayerAdded:Connect(function()
+	if espA then
+		task.wait(0.5)
+		mESP()
+	end
 end)
 
 task.wait(0.5)
-ShowNotif("RLX Hub", "Loaded! Click RLX HUB button to open.")
+ShowNotif("RLX Hub", "Loaded! Click

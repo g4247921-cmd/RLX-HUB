@@ -35,8 +35,8 @@ local currentAccentGreen = Color3.fromRGB(0, 230, 118)
 local currentTabActiveBg = Color3.fromRGB(16, 78, 48)
 local currentButtonHoverBg = Color3.fromRGB(18, 62, 40)
 local defaultFrameTransparency = 0.22
-local currentBgImage = ""
-local currentBtnImage = ""
+local currentBgImage = "112063574936602"
+local currentBtnImage = "72352861082124"
 local currentParticleTextureId = ""
 
 -- Movement, Particle & Feature States

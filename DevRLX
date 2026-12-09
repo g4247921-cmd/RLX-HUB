@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - CENTERED TABS, LEAF (5057182105) & LOVE (86448734575922) PARTICLES, SMOOTH LIVE PREVIEW
+-- RLX HUB - ALL TEXTS CENTERED (INCLUDING TB HEADER, TABS, BUTTONS & INFO)
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -367,14 +367,15 @@ local function ShowNotif(title, message)
 			local cHex = toRgbStr(currentThemeColor)
 
 			local nTitle = Instance.new("TextLabel")
-			nTitle.Size = UDim2.new(1, -20, 0, 18)
-			nTitle.Position = UDim2.new(0, 14, 0, 5)
+			nTitle.Size = UDim2.new(1, 0, 0, 18)
+			nTitle.Position = UDim2.new(0, 0, 0, 5)
 			nTitle.RichText = true
 			nTitle.Text = "<font color='rgb(" .. cHex .. ")'><b>" .. string.upper(title) .. "</b></font>"
 			nTitle.Font = Enum.Font.GothamBold
 			nTitle.TextSize = 10
 			nTitle.BackgroundTransparency = 1
-			nTitle.TextXAlignment = Enum.TextXAlignment.Left
+			nTitle.TextXAlignment = Enum.TextXAlignment.Center
+			nTitle.TextYAlignment = Enum.TextYAlignment.Center
 			nTitle.Active = false
 			nTitle.Parent = NotifBox
 			applyReadableTextStyle(nTitle)
@@ -384,14 +385,15 @@ local function ShowNotif(title, message)
 			end)
 
 			local nMsg = Instance.new("TextLabel")
-			nMsg.Size = UDim2.new(1, -20, 0, 18)
-			nMsg.Position = UDim2.new(0, 14, 0, 24)
+			nMsg.Size = UDim2.new(1, 0, 0, 18)
+			nMsg.Position = UDim2.new(0, 0, 0, 24)
 			nMsg.RichText = true
 			nMsg.Text = "<i>" .. message .. "</i>"
 			nMsg.Font = Enum.Font.GothamMedium
 			nMsg.TextSize = 9
 			nMsg.BackgroundTransparency = 1
-			nMsg.TextXAlignment = Enum.TextXAlignment.Left
+			nMsg.TextXAlignment = Enum.TextXAlignment.Center
+			nMsg.TextYAlignment = Enum.TextYAlignment.Center
 			nMsg.Active = false
 			nMsg.Parent = NotifBox
 			applyReadableTextStyle(nMsg)
@@ -608,7 +610,7 @@ R.RenderStepped:Connect(function(dt)
 end)
 
 -- ====================================================================
--- TOP TOGGLE & HEADER
+-- TOP TOGGLE & CENTERED HEADER (TB)
 -- ====================================================================
 local Tg = Instance.new("TextButton")
 Tg.Name = "RLX_ToggleText"
@@ -654,7 +656,7 @@ attachGradient360(tgStroke, 2.5)
 
 local DragHeader = Instance.new("Frame")
 DragHeader.Name = "DragHeader"
-DragHeader.Size = UDim2.new(1, -44, 0, 38)
+DragHeader.Size = UDim2.new(1, 0, 0, 38)
 DragHeader.Position = UDim2.new(0, 0, 0, 0)
 DragHeader.BackgroundTransparency = 1
 DragHeader.Active = true
@@ -662,14 +664,16 @@ DragHeader.ZIndex = 19
 DragHeader.Parent = M
 
 local TB = Instance.new("TextLabel")
-TB.Size = UDim2.new(1, -200, 1, 0)
-TB.Position = UDim2.new(0, 186, 0, 0)
+TB.Name = "HeaderTitle"
+TB.Size = UDim2.new(1, 0, 1, 0)
+TB.Position = UDim2.new(0, 0, 0, 0)
 TB.BackgroundTransparency = 1
 TB.RichText = true
 TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(220,240,230)'>|  <i>EXECUTIVE EDITION</i></font>"
 TB.Font = Enum.Font.GothamBold
 TB.TextSize = 11
-TB.TextXAlignment = Enum.TextXAlignment.Left
+TB.TextXAlignment = Enum.TextXAlignment.Center
+TB.TextYAlignment = Enum.TextYAlignment.Center
 TB.TextTruncate = Enum.TextTruncate.AtEnd
 TB.Active = false
 TB.ZIndex = 19
@@ -691,7 +695,7 @@ CB.Text = "X"
 CB.TextColor3 = currentThemeColor
 CB.TextSize = 16
 CB.Font = Enum.Font.GothamBold
-CB.ZIndex = 22
+CB.ZIndex = 23
 CB.Parent = M
 applyReadableTextStyle(CB)
 registerThemeText(CB, nil)
@@ -726,12 +730,14 @@ sF.Parent = M
 
 local sLbl = Instance.new("TextLabel")
 sLbl.Size = UDim2.new(1, 0, 1, 0)
+sLbl.Position = UDim2.new(0, 0, 0, 0)
 sLbl.BackgroundTransparency = 1
 sLbl.RichText = true
 sLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> --</font>  |  <font color='rgb(220,245,232)'><b>PING:</b> -- ms</font>"
 sLbl.Font = Enum.Font.GothamBold
 sLbl.TextSize = 10
-sLbl.TextXAlignment = Enum.TextXAlignment.Right
+sLbl.TextXAlignment = Enum.TextXAlignment.Center
+sLbl.TextYAlignment = Enum.TextYAlignment.Center
 sLbl.Active = false
 sLbl.ZIndex = 15
 sLbl.Parent = sF
@@ -996,7 +1002,7 @@ local sToolsP = cPg("ServerTools")
 local thP = cPg("Themes")
 
 local btnOrderMap = {}
-local function sBt(parent, text, callback, centerText)
+local function sBt(parent, text, callback)
 	local key = tostring(parent)
 	btnOrderMap[key] = (btnOrderMap[key] or 0) + 1
 
@@ -1025,14 +1031,14 @@ local function sBt(parent, text, callback, centerText)
 	attachGradient360(stroke, 3.2)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = centerText and UDim2.new(1, 0, 1, 0) or UDim2.new(1, -20, 1, 0)
-	lbl.Position = centerText and UDim2.new(0, 0, 0, 0) or UDim2.new(0, 14, 0, 0)
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.Position = UDim2.new(0, 0, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(255,255,255)'><b>" .. text .. "</b></font>"
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 11
-	lbl.TextXAlignment = centerText and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+	lbl.TextXAlignment = Enum.TextXAlignment.Center
 	lbl.TextYAlignment = Enum.TextYAlignment.Center
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.Active = false
@@ -1074,20 +1080,21 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	local curVal = defaultVal or minVal
 	local sfx = suffix or ""
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -24, 0, 18)
-	lbl.Position = UDim2.new(0, 14, 0, 4)
+	lbl.Size = UDim2.new(1, 0, 0, 18)
+	lbl.Position = UDim2.new(0, 0, 0, 4)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = labelText .. " : " .. tostring(curVal) .. sfx
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 10
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextXAlignment = Enum.TextXAlignment.Center
+	lbl.TextYAlignment = Enum.TextYAlignment.Center
 	lbl.Active = false
 	lbl.ZIndex = 16
 	lbl.Parent = holder
 	applyReadableTextStyle(lbl)
 
 	local track = Instance.new("Frame")
-	track.Size = UDim2.new(1, -24, 0, 8)
+	track.Size = UDim2.new(1, -28, 0, 8)
 	track.Position = UDim2.new(0, 14, 0, 27)
 	track.BackgroundColor3 = Color3.fromRGB(26, 46, 36)
 	track.Active = true
@@ -1177,14 +1184,15 @@ safeRun("HomeRulesMainScrip", function()
 	end)
 
 	local uT = Instance.new("TextLabel")
-	uT.Size = UDim2.new(1, -90, 0, 36)
-	uT.Position = UDim2.new(0, 82, 0, 12)
+	uT.Size = UDim2.new(1, -86, 0, 36)
+	uT.Position = UDim2.new(0, 78, 0, 12)
 	uT.RichText = true
 	uT.Text = "<font color='rgb(215,240,228)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>" .. L.Name .. "</b></font>"
 	uT.Font = Enum.Font.GothamBold
 	uT.TextSize = 12
 	uT.BackgroundTransparency = 1
-	uT.TextXAlignment = Enum.TextXAlignment.Left
+	uT.TextXAlignment = Enum.TextXAlignment.Center
+	uT.TextYAlignment = Enum.TextYAlignment.Center
 	uT.Active = false
 	uT.ZIndex = 16
 	uT.Parent = Pr
@@ -1195,14 +1203,15 @@ safeRun("HomeRulesMainScrip", function()
 	end)
 
 	local liveTime = Instance.new("TextLabel")
-	liveTime.Size = UDim2.new(1, -90, 0, 24)
-	liveTime.Position = UDim2.new(0, 82, 0, 54)
+	liveTime.Size = UDim2.new(1, -86, 0, 24)
+	liveTime.Position = UDim2.new(0, 78, 0, 54)
 	liveTime.RichText = true
 	liveTime.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>LOCAL TIME:</b> --:--:--</font>"
 	liveTime.Font = Enum.Font.GothamBold
 	liveTime.TextSize = 11
 	liveTime.BackgroundTransparency = 1
-	liveTime.TextXAlignment = Enum.TextXAlignment.Left
+	liveTime.TextXAlignment = Enum.TextXAlignment.Center
+	liveTime.TextYAlignment = Enum.TextYAlignment.Center
 	liveTime.Active = false
 	liveTime.ZIndex = 16
 	liveTime.Parent = Pr
@@ -1247,14 +1256,15 @@ safeRun("HomeRulesMainScrip", function()
 	attachGradient360(siStroke, 3.2)
 
 	local siLbl = Instance.new("TextLabel")
-	siLbl.Size = UDim2.new(1, -20, 1, 0)
-	siLbl.Position = UDim2.new(0, 14, 0, 0)
+	siLbl.Size = UDim2.new(1, 0, 1, 0)
+	siLbl.Position = UDim2.new(0, 0, 0, 0)
 	siLbl.BackgroundTransparency = 1
 	siLbl.RichText = true
 	siLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>PLACE ID:</b></font> <font color='rgb(220,245,232)'>" .. game.PlaceId .. "</font>\n<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>PLAYERS:</b></font> <font color='rgb(220,245,232)'>" .. #P:GetPlayers() .. " / " .. P.MaxPlayers .. "</font>"
 	siLbl.Font = Enum.Font.GothamBold
 	siLbl.TextSize = 11
-	siLbl.TextXAlignment = Enum.TextXAlignment.Left
+	siLbl.TextXAlignment = Enum.TextXAlignment.Center
+	siLbl.TextYAlignment = Enum.TextYAlignment.Center
 	siLbl.Active = false
 	siLbl.ZIndex = 16
 	siLbl.Parent = sInfo
@@ -1299,14 +1309,15 @@ safeRun("HomeRulesMainScrip", function()
 		attachGradient360(rStroke, 3.2)
 
 		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(1, -20, 1, 0)
-		l.Position = UDim2.new(0, 14, 0, 0)
+		l.Size = UDim2.new(1, 0, 1, 0)
+		l.Position = UDim2.new(0, 0, 0, 0)
 		l.RichText = true
 		l.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>◆</b></font>  <font color='rgb(255,255,255)'><b>" .. ruleText .. "</b></font>"
 		l.Font = Enum.Font.GothamBold
 		l.TextSize = 11
 		l.BackgroundTransparency = 1
-		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.TextXAlignment = Enum.TextXAlignment.Center
+		l.TextYAlignment = Enum.TextYAlignment.Center
 		l.Active = false
 		l.ZIndex = 16
 		l.Parent = row
@@ -1324,6 +1335,7 @@ safeRun("HomeRulesMainScrip", function()
 	sB.BackgroundTransparency = 0.18
 	sB.PlaceholderText = "Cari script di sini..."
 	sB.Text = ""
+	sB.TextXAlignment = Enum.TextXAlignment.Center
 	sB.Font = Enum.Font.GothamMedium
 	sB.TextSize = 11
 	sB.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1423,14 +1435,15 @@ safeRun("MusicTab", function()
 	attachGradient360(npStroke, 3.2)
 
 	local nowPlayingLbl = Instance.new("TextLabel")
-	nowPlayingLbl.Size = UDim2.new(1, -20, 0, 20)
-	nowPlayingLbl.Position = UDim2.new(0, 14, 0, 5)
+	nowPlayingLbl.Size = UDim2.new(1, 0, 0, 20)
+	nowPlayingLbl.Position = UDim2.new(0, 0, 0, 5)
 	nowPlayingLbl.BackgroundTransparency = 1
 	nowPlayingLbl.Text = "NOW PLAYING: " .. currentPlayingTitle
 	nowPlayingLbl.TextColor3 = currentThemeColor
 	nowPlayingLbl.Font = Enum.Font.GothamBold
 	nowPlayingLbl.TextSize = 10
-	nowPlayingLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nowPlayingLbl.TextXAlignment = Enum.TextXAlignment.Center
+	nowPlayingLbl.TextYAlignment = Enum.TextYAlignment.Center
 	nowPlayingLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	nowPlayingLbl.Active = false
 	nowPlayingLbl.ZIndex = 16
@@ -1443,13 +1456,14 @@ safeRun("MusicTab", function()
 	end)
 
 	local musicTimeLbl = Instance.new("TextLabel")
-	musicTimeLbl.Size = UDim2.new(1, -20, 0, 20)
-	musicTimeLbl.Position = UDim2.new(0, 14, 0, 27)
+	musicTimeLbl.Size = UDim2.new(1, 0, 0, 20)
+	musicTimeLbl.Position = UDim2.new(0, 0, 0, 27)
 	musicTimeLbl.BackgroundTransparency = 1
 	musicTimeLbl.Text = "TIME: 00:00 / 00:00  |  Q: 0  |  STATUS: STOPPED"
 	musicTimeLbl.Font = Enum.Font.GothamMedium
 	musicTimeLbl.TextSize = 9
-	musicTimeLbl.TextXAlignment = Enum.TextXAlignment.Left
+	musicTimeLbl.TextXAlignment = Enum.TextXAlignment.Center
+	musicTimeLbl.TextYAlignment = Enum.TextYAlignment.Center
 	musicTimeLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	musicTimeLbl.Active = false
 	musicTimeLbl.ZIndex = 16
@@ -1589,6 +1603,7 @@ safeRun("MusicTab", function()
 	customSoundBox.BackgroundTransparency = 0.18
 	customSoundBox.PlaceholderText = "Masukkan Sound ID lagu bebas..."
 	customSoundBox.Text = ""
+	customSoundBox.TextXAlignment = Enum.TextXAlignment.Center
 	customSoundBox.Font = Enum.Font.GothamMedium
 	customSoundBox.TextSize = 10
 	customSoundBox.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1798,7 +1813,7 @@ safeRun("CompleteFeatureTabs", function()
 	end)
 	sBt(vP, "Reset Visual (Semula)", resetVisuals)
 
-	-- PARTICLES (SNOW, RAIN, KILAT / PETIR, DAUN 5057182105, LOVE 86448734575922, AURA, SPARKLE, FIREFLY, CUSTOM ID, ALL OFF)
+	-- PARTICLES
 	local activeParticleStyle, charEmitter = "SnowOnly", nil
 	local flashOverlay = Instance.new("Frame", M)
 	flashOverlay.Name = "LightningFlashOverlay"
@@ -1898,6 +1913,7 @@ safeRun("CompleteFeatureTabs", function()
 	customParticleInput.BackgroundTransparency = 0.18
 	customParticleInput.PlaceholderText = "Particle Texture Asset ID..."
 	customParticleInput.Text = ""
+	customParticleInput.TextXAlignment = Enum.TextXAlignment.Center
 	customParticleInput.Font = Enum.Font.GothamMedium
 	customParticleInput.TextSize = 10
 	customParticleInput.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -1947,14 +1963,15 @@ safeRun("CompleteFeatureTabs", function()
 	Instance.new("UICorner", autoPrevThumb).CornerRadius = UDim.new(0, 6)
 
 	local autoPrevIdLbl = Instance.new("TextLabel")
-	autoPrevIdLbl.Size = UDim2.new(1, -132, 0, 18)
-	autoPrevIdLbl.Position = UDim2.new(0, 126, 0, 14)
+	autoPrevIdLbl.Size = UDim2.new(1, -126, 0, 18)
+	autoPrevIdLbl.Position = UDim2.new(0, 122, 0, 14)
 	autoPrevIdLbl.BackgroundTransparency = 1
 	autoPrevIdLbl.Text = "ID: " .. currentBgImage
 	autoPrevIdLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	autoPrevIdLbl.Font = Enum.Font.GothamBold
 	autoPrevIdLbl.TextSize = 10
-	autoPrevIdLbl.TextXAlignment = Enum.TextXAlignment.Left
+	autoPrevIdLbl.TextXAlignment = Enum.TextXAlignment.Center
+	autoPrevIdLbl.TextYAlignment = Enum.TextYAlignment.Center
 	autoPrevIdLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	autoPrevIdLbl.Active = false
 	autoPrevIdLbl.ZIndex = 16
@@ -1962,14 +1979,15 @@ safeRun("CompleteFeatureTabs", function()
 	applyReadableTextStyle(autoPrevIdLbl)
 
 	local autoPrevStatusLbl = Instance.new("TextLabel")
-	autoPrevStatusLbl.Size = UDim2.new(1, -132, 0, 18)
-	autoPrevStatusLbl.Position = UDim2.new(0, 126, 0, 38)
+	autoPrevStatusLbl.Size = UDim2.new(1, -126, 0, 18)
+	autoPrevStatusLbl.Position = UDim2.new(0, 122, 0, 38)
 	autoPrevStatusLbl.BackgroundTransparency = 1
 	autoPrevStatusLbl.Text = "LIVE PREVIEW: Ready"
 	autoPrevStatusLbl.TextColor3 = currentThemeColor
 	autoPrevStatusLbl.Font = Enum.Font.GothamBold
 	autoPrevStatusLbl.TextSize = 9
-	autoPrevStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	autoPrevStatusLbl.TextXAlignment = Enum.TextXAlignment.Center
+	autoPrevStatusLbl.TextYAlignment = Enum.TextYAlignment.Center
 	autoPrevStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
 	autoPrevStatusLbl.Active = false
 	autoPrevStatusLbl.ZIndex = 16
@@ -2054,6 +2072,7 @@ safeRun("CompleteFeatureTabs", function()
 	customBgInput.BackgroundTransparency = 0.18
 	customBgInput.PlaceholderText = "Ketik atau paste Asset ID gambar (Live Preview)..."
 	customBgInput.Text = ""
+	customBgInput.TextXAlignment = Enum.TextXAlignment.Center
 	customBgInput.Font = Enum.Font.GothamMedium
 	customBgInput.TextSize = 10
 	customBgInput.TextColor3 = Color3.fromRGB(255, 255, 255)

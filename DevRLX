@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - FULL FEATURES, PROPORTIONAL TAB ICONS & HOME/MAINSCRIP/MUSIC
+-- RLX HUB - COMPLETE ALL TABS, ORDERED SIDEBAR & PROPORTIONAL ICONS
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -61,9 +61,11 @@ local USER_BG_PRESETS = {
 }
 
 local currentBgImage = USER_BG_PRESETS[1].id
+local currentParticleTextureId = ""
 local isHubOpen = false
 local uiFallEnabled = true
 local uiFallMode = "Snow"
+local lightningFlashEnabled = false
 local activeTabName = "Home"
 
 local function toRgbStr(col)
@@ -256,9 +258,8 @@ local function addLuxuryColorFrame(parent, width, height, xOffset)
 	return frameAccent
 end
 
--- Ikon badge pas dengan tinggi baris tab/tombol (24x24 di baris 32px)
 local function attachTabBadgeIcon(parentBtn, xPos, badgeSize)
-	local sz = badgeSize or 24
+	local sz = badgeSize or 22
 	local ic = Instance.new("ImageLabel")
 	ic.Name = "TabBadgeIcon"
 	ic.Size = UDim2.new(0, sz, 0, sz)
@@ -354,7 +355,7 @@ end
 -- ====================================================================
 local M = Instance.new("Frame")
 M.Name = "MainHubFrame"
-M.Size = UDim2.new(0, 620, 0, 360)
+M.Size = UDim2.new(0, 640, 0, 375)
 M.BackgroundColor3 = Color3.fromRGB(9, 15, 13)
 M.BackgroundTransparency = defaultFrameTransparency
 M.BorderSizePixel = 0
@@ -504,11 +505,11 @@ Tg.ZIndex = 25
 Tg.Parent = SG
 Instance.new("UICorner", Tg).CornerRadius = UDim.new(0, 8)
 addLuxuryColorFrame(Tg, 3, 0.65, 5)
-attachTabBadgeIcon(Tg, 11, 24)
+attachTabBadgeIcon(Tg, 11, 22)
 
 local tgLbl = Instance.new("TextLabel")
 tgLbl.Size = UDim2.new(1, -44, 1, 0)
-tgLbl.Position = UDim2.new(0, 40, 0, 0)
+tgLbl.Position = UDim2.new(0, 38, 0, 0)
 tgLbl.BackgroundTransparency = 1
 tgLbl.RichText = true
 tgLbl.Text = "<b><font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>RLX</font> HUB</b>"
@@ -537,11 +538,11 @@ DragHeader.ZIndex = 19
 DragHeader.Parent = M
 
 local TB = Instance.new("TextLabel")
-TB.Size = UDim2.new(1, -185, 1, 0)
-TB.Position = UDim2.new(0, 175, 0, 0)
+TB.Size = UDim2.new(1, -195, 1, 0)
+TB.Position = UDim2.new(0, 182, 0, 0)
 TB.BackgroundTransparency = 1
 TB.RichText = true
-TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>DRAG &amp; AUTO-RESPONSIVE</i></font>"
+TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE EDITION</i></font>"
 TB.TextColor3 = Color3.fromRGB(255, 255, 255)
 TB.Font = Enum.Font.GothamBold
 TB.TextSize = 11
@@ -636,11 +637,11 @@ local function uL()
 		local vh = cam and cam.ViewportSize.Y or 600
 
 		if vw < 650 then
-			M.Size = UDim2.new(0, math.clamp(vw - 24, 340, 480), 0, math.clamp(vh - 36, 230, 290))
+			M.Size = UDim2.new(0, math.clamp(vw - 24, 340, 490), 0, math.clamp(vh - 36, 235, 300))
 		elseif vw < 980 then
-			M.Size = UDim2.new(0, math.clamp(vw - 80, 480, 590), 0, math.clamp(vh - 60, 280, 345))
+			M.Size = UDim2.new(0, math.clamp(vw - 80, 490, 610), 0, math.clamp(vh - 60, 285, 355))
 		else
-			M.Size = UDim2.new(0, math.clamp(vw - 160, 590, 700), 0, math.clamp(vh - 80, 345, 415))
+			M.Size = UDim2.new(0, math.clamp(vw - 160, 610, 720), 0, math.clamp(vh - 80, 355, 425))
 		end
 
 		M.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -675,11 +676,11 @@ CB.MouseButton1Click:Connect(function()
 end)
 
 -- ====================================================================
--- SIDEBAR & TAB LIST (UKURAN PAS DENGAN TINGGI SATU TAB)
+-- SIDEBAR & TAB LIST TERATUR (LAYOUTORDER 1..12)
 -- ====================================================================
 local Sb = Instance.new("ScrollingFrame")
 Sb.Name = "Sidebar"
-Sb.Size = UDim2.new(0, 152, 1, -58)
+Sb.Size = UDim2.new(0, 158, 1, -58)
 Sb.Position = UDim2.new(0, 12, 0, 44)
 Sb.BackgroundColor3 = Color3.fromRGB(9, 18, 14)
 Sb.BackgroundTransparency = 0.25
@@ -699,6 +700,7 @@ registerResponsiveFrame(Sb, 0.25)
 local sLy = Instance.new("UIListLayout")
 sLy.Padding = UDim.new(0, 5)
 sLy.HorizontalAlignment = Enum.HorizontalAlignment.Center
+sLy.SortOrder = Enum.SortOrder.LayoutOrder
 sLy.Parent = Sb
 
 local sPd = Instance.new("UIPadding")
@@ -707,8 +709,8 @@ sPd.PaddingBottom = UDim.new(0, 8)
 sPd.Parent = Sb
 
 local Ct = Instance.new("Frame")
-Ct.Size = UDim2.new(1, -186, 1, -58)
-Ct.Position = UDim2.new(0, 174, 0, 44)
+Ct.Size = UDim2.new(1, -192, 1, -58)
+Ct.Position = UDim2.new(0, 180, 0, 44)
 Ct.BackgroundTransparency = 1
 Ct.Active = false
 Ct.ZIndex = 14
@@ -733,8 +735,9 @@ local function cPg(n)
 	p.Parent = Ct
 
 	local ly = Instance.new("UIListLayout")
-	ly.Padding = UDim.new(0, 8)
+	ly.Padding = UDim.new(0, 7)
 	ly.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	ly.SortOrder = Enum.SortOrder.LayoutOrder
 	ly.Parent = p
 
 	local pd = Instance.new("UIPadding")
@@ -778,9 +781,12 @@ local function selectTab(n)
 	refreshTabVisuals()
 end
 
+local tabOrderCounter = 0
 local function cTb(t, n)
+	tabOrderCounter = tabOrderCounter + 1
 	local b = Instance.new("TextButton")
 	b.Name = "Tab_" .. n
+	b.LayoutOrder = tabOrderCounter
 	b.Size = UDim2.new(0.94, 0, 0, 32)
 	b.BackgroundColor3 = Color3.fromRGB(14, 26, 21)
 	b.BackgroundTransparency = 0.35
@@ -794,12 +800,11 @@ local function cTb(t, n)
 	local colorBar = addLuxuryColorFrame(b, 3, 0.65, 4)
 	colorBar.BackgroundTransparency = 0.55
 
-	-- Badge ikon 24x24 pas dengan tinggi tab 32px
-	attachTabBadgeIcon(b, 9, 24)
+	attachTabBadgeIcon(b, 9, 22)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -40, 1, 0)
-	lbl.Position = UDim2.new(0, 38, 0, 0)
+	lbl.Size = UDim2.new(1, -38, 1, 0)
+	lbl.Position = UDim2.new(0, 36, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(210,235,222)'><b>" .. t .. "</b></font>"
@@ -848,8 +853,13 @@ local uiImgP = cPg("UIImages")
 local sToolsP = cPg("ServerTools")
 local thP = cPg("Themes")
 
+local btnOrderMap = {}
 local function sBt(parent, text, callback)
+	local key = tostring(parent)
+	btnOrderMap[key] = (btnOrderMap[key] or 0) + 1
+
 	local b = Instance.new("TextButton")
+	b.LayoutOrder = btnOrderMap[key]
 	b.Size = UDim2.new(0.95, 0, 0, 34)
 	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	b.BackgroundTransparency = 0.18
@@ -893,7 +903,11 @@ local function sBt(parent, text, callback)
 end
 
 local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suffix)
+	local key = tostring(parent)
+	btnOrderMap[key] = (btnOrderMap[key] or 0) + 1
+
 	local holder = Instance.new("Frame")
+	holder.LayoutOrder = btnOrderMap[key]
 	holder.Size = UDim2.new(0.95, 0, 0, 44)
 	holder.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 	holder.BackgroundTransparency = 0.18
@@ -972,10 +986,11 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 end
 
 -- ====================================================================
--- ISI TAB: HOME
+-- HOME & RULES & MAINSCRIP
 -- ====================================================================
-safeRun("HomeTab", function()
+safeRun("HomeRulesMainScrip", function()
 	local Pr = Instance.new("Frame")
+	Pr.LayoutOrder = 1
 	Pr.Size = UDim2.new(0.95, 0, 0, 96)
 	Pr.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 	Pr.BackgroundTransparency = 0.18
@@ -1037,6 +1052,7 @@ safeRun("HomeTab", function()
 	end)
 
 	local sInfo = Instance.new("Frame")
+	sInfo.LayoutOrder = 2
 	sInfo.Size = UDim2.new(0.95, 0, 0, 62)
 	sInfo.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 	sInfo.BackgroundTransparency = 0.18
@@ -1068,13 +1084,41 @@ safeRun("HomeTab", function()
 			ShowNotif("Info", "https://discord.gg/cWcbAskEt")
 		end
 	end)
-end)
 
--- ====================================================================
--- ISI TAB: MAINSCRIP
--- ====================================================================
-safeRun("MainScripTab", function()
+	for idx, ruleText in ipairs({
+		"Script jangan diperjualbelikan!",
+		"Respect All Members.",
+		"Stay Loyal with RLX HUB.",
+		"Warm regards - Developer by AnjaszRelaxz."
+	}) do
+		local row = Instance.new("Frame")
+		row.LayoutOrder = idx
+		row.Size = UDim2.new(0.95, 0, 0, 32)
+		row.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+		row.BackgroundTransparency = 0.18
+		row.ZIndex = 15
+		row.Parent = rP
+		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+		addLuxuryColorFrame(row, 3, 0.65, 5)
+		registerResponsiveFrame(row, 0.18)
+
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.new(1, -20, 1, 0)
+		l.Position = UDim2.new(0, 14, 0, 0)
+		l.RichText = true
+		l.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>◆</b></font>  <font color='rgb(240,250,245)'><b>" .. ruleText .. "</b></font>"
+		l.TextColor3 = Color3.fromRGB(240, 250, 245)
+		l.Font = Enum.Font.GothamBold
+		l.TextSize = 11
+		l.BackgroundTransparency = 1
+		l.TextXAlignment = Enum.TextXAlignment.Left
+		l.Active = false
+		l.ZIndex = 16
+		l.Parent = row
+	end
+
 	local sB = Instance.new("TextBox")
+	sB.LayoutOrder = 0
 	sB.Size = UDim2.new(0.95, 0, 0, 34)
 	sB.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 	sB.BackgroundTransparency = 0.18
@@ -1119,7 +1163,7 @@ safeRun("MainScripTab", function()
 end)
 
 -- ====================================================================
--- ISI TAB: MUSIC
+-- MUSIC TAB
 -- ====================================================================
 safeRun("MusicTab", function()
 	local musicSound = Instance.new("Sound")
@@ -1132,10 +1176,13 @@ safeRun("MusicTab", function()
 		{ title = "DJ ANJAS | Akon - Beautiful", id = "rbxassetid://74697089658924" },
 		{ title = "DJ ANJAS | Rock That Body", id = "rbxassetid://101783565447343" },
 		{ title = "DJ ANJAS | BTS - Dynamite", id = "rbxassetid://126733347232402" },
+		{ title = "DJ ANJAS | BTS - Boy With Luv", id = "rbxassetid://107125033696959" },
 		{ title = "DJ ANJAS | Shut Up and Dance", id = "rbxassetid://94450370916048" },
+		{ title = "DJ ANJAS | Clean Bandit - Solo", id = "rbxassetid://114687544788686" },
 		{ title = "DJ ANJAS | Bruno Mars - Risk It All", id = "rbxassetid://102154690459052" },
 		{ title = "DJ ANJAS | Don Omar - Danza Kuduro", id = "rbxassetid://79329282818777" },
 		{ title = "DJ ANJAS | LMFAO - Party Rock Anthem", id = "rbxassetid://135323108113730" },
+		{ title = "DJ ANJAS | The Weeknd - I Feel It Coming", id = "rbxassetid://77961834558250" },
 		{ title = "DJ ANJAS | Justin Bieber - Baby", id = "rbxassetid://90800199937121" },
 		{ title = "DJ ANJAS | DJ Tabola Bale", id = "rbxassetid://104207837699519" },
 		{ title = "DJ ANJAS | Funkot Tung Tung Sahur", id = "rbxassetid://70860648654984" },
@@ -1149,6 +1196,7 @@ safeRun("MusicTab", function()
 	local customTrackId = ""
 
 	local nowPlayingCard = Instance.new("Frame")
+	nowPlayingCard.LayoutOrder = 0
 	nowPlayingCard.Size = UDim2.new(0.95, 0, 0, 54)
 	nowPlayingCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 	nowPlayingCard.BackgroundTransparency = 0.18
@@ -1303,11 +1351,17 @@ safeRun("MusicTab", function()
 		end
 	end)
 
+	sBt(muP, "Clear Queue", function()
+		musicQueue = {}
+		refreshMusicTimeAndStatus()
+	end)
+
 	cSl(muP, "Music Volume (%)", 0, 100, 60, function(v)
 		pcall(function() musicSound.Volume = v / 100 end)
 	end, "%")
 
 	local customSoundBox = Instance.new("TextBox")
+	customSoundBox.LayoutOrder = 99
 	customSoundBox.Size = UDim2.new(0.95, 0, 0, 34)
 	customSoundBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 	customSoundBox.BackgroundTransparency = 0.18
@@ -1338,42 +1392,266 @@ safeRun("MusicTab", function()
 end)
 
 -- ====================================================================
--- TAB LAINNYA (RULES, PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES)
+-- PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES
 -- ====================================================================
-safeRun("OtherTabs", function()
-	for _, ruleText in ipairs({
-		"Script jangan diperjualbelikan!",
-		"Respect All Members.",
-		"Stay Loyal with RLX HUB.",
-		"Warm regards - Developer by AnjaszRelaxz."
-	}) do
-		local row = Instance.new("Frame")
-		row.Size = UDim2.new(0.95, 0, 0, 32)
-		row.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
-		row.BackgroundTransparency = 0.18
-		row.ZIndex = 15
-		row.Parent = rP
-		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
-		addLuxuryColorFrame(row, 3, 0.65, 5)
-		registerResponsiveFrame(row, 0.18)
-
-		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(1, -20, 1, 0)
-		l.Position = UDim2.new(0, 14, 0, 0)
-		l.RichText = true
-		l.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>◆</b></font>  <font color='rgb(240,250,245)'><b>" .. ruleText .. "</b></font>"
-		l.TextColor3 = Color3.fromRGB(240, 250, 245)
-		l.Font = Enum.Font.GothamBold
-		l.TextSize = 11
-		l.BackgroundTransparency = 1
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.Active = false
-		l.ZIndex = 16
-		l.Parent = row
+safeRun("CompleteFeatureTabs", function()
+	-- PLAYER
+	local _WS, _JP, Nc, aFling, infJumpActive, bhopActive = 16, 50, false, false, false, false
+	local function applyMovement()
+		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then hum.WalkSpeed = _WS; hum.UseJumpPower = true; hum.JumpPower = _JP end
 	end
+	R.Heartbeat:Connect(function()
+		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+		local hrp = L.Character and L.Character:FindFirstChild("HumanoidRootPart")
+		if hum and hum.Health > 0 then
+			if hum.WalkSpeed ~= _WS then hum.WalkSpeed = _WS end
+			if hum.JumpPower ~= _JP then hum.UseJumpPower = true; hum.JumpPower = _JP end
+			if bhopActive and hum.FloorMaterial ~= Enum.Material.Air then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+		end
+		if aFling and hrp then
+			if hrp.AssemblyLinearVelocity.Magnitude > 45 then hrp.AssemblyLinearVelocity = Vector3.zero end
+			if hrp.AssemblyAngularVelocity.Magnitude > 45 then hrp.AssemblyAngularVelocity = Vector3.zero end
+		end
+	end)
+	U.JumpRequest:Connect(function()
+		if infJumpActive and L.Character then
+			local hum = L.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+		end
+	end)
+	R.Stepped:Connect(function()
+		if Nc and L.Character then
+			pcall(function()
+				for _, part in ipairs(L.Character:GetDescendants()) do
+					if part:IsA("BasePart") then part.CanCollide = false end
+				end
+			end)
+		end
+	end)
+	cSl(pP, "WalkSpeed", 16, 120, 16, function(v) _WS = v; applyMovement() end)
+	cSl(pP, "JumpPower", 50, 200, 50, function(v) _JP = v; applyMovement() end)
+	sBt(pP, "Noclip: OFF", function(_, lbl) Nc = not Nc; lbl.Text = "<font color='rgb(245,255,250)'><b>Noclip: " .. (Nc and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Anti-Fling: OFF", function(_, lbl) aFling = not aFling; lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-Fling: " .. (aFling and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Infinite Jump: OFF", function(_, lbl) infJumpActive = not infJumpActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl) bhopActive = not bhopActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>" end)
 
-	-- BG & BTN IMG Preview
+	-- LIGHTING
+	local timeConnection = nil
+	local function forceLockTime(targetClockTime)
+		if timeConnection then timeConnection:Disconnect(); timeConnection = nil end
+		pcall(function() Ltg.ClockTime = targetClockTime end)
+		timeConnection = R.RenderStepped:Connect(function()
+			pcall(function()
+				if math.abs(Ltg.ClockTime - targetClockTime) > 0.01 then Ltg.ClockTime = targetClockTime end
+			end)
+		end)
+	end
+	sBt(lP, "Morning / Pagi", function() forceLockTime(6); ShowNotif("Lighting", "Morning (06:00)") end)
+	sBt(lP, "Day / Siang", function() forceLockTime(12); ShowNotif("Lighting", "Day (12:00)") end)
+	sBt(lP, "Sunset / Sore", function() forceLockTime(17.5); ShowNotif("Lighting", "Sunset (17:30)") end)
+	sBt(lP, "Night / Malam", function() forceLockTime(0); ShowNotif("Lighting", "Night (00:00)") end)
+	sBt(lP, "Fullbright Mode", function()
+		if timeConnection then timeConnection:Disconnect(); timeConnection = nil end
+		Ltg.Brightness = 2; Ltg.ClockTime = 14; Ltg.FogEnd = 100000; Ltg.GlobalShadows = false
+		ShowNotif("Lighting", "Fullbright Activated!")
+	end)
+
+	-- CINEMATIC (8 MODE + SPEED + PLAY/STOP)
+	local cinActive, cinConn, cinSpeed, cinMode = false, nil, 1, "Orbit"
+	local function stopCinematic()
+		cinActive = false
+		if cinConn then cinConn:Disconnect(); cinConn = nil end
+		pcall(function()
+			local cam = getCam()
+			if cam then
+				cam.CameraType = Enum.CameraType.Custom
+				if L.Character and L.Character:FindFirstChildOfClass("Humanoid") then
+					cam.CameraSubject = L.Character:FindFirstChildOfClass("Humanoid")
+				end
+			end
+		end)
+		ShowNotif("Cinematic", "Cinematic Stopped!")
+	end
+	local function playCinematic()
+		stopCinematic()
+		cinActive = true
+		local char = L.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then ShowNotif("Error", "Character not found!"); return end
+		pcall(function() local cam = getCam(); if cam then cam.CameraType = Enum.CameraType.Scriptable end end)
+		local angle, distance, height = 0, 15, 5
+		ShowNotif("Cinematic", "Playing: " .. cinMode)
+		cinConn = R.RenderStepped:Connect(function(dt)
+			local cam = getCam()
+			if not cinActive or not hrp or not hrp.Parent or not cam then stopCinematic(); return end
+			angle = angle + (dt * cinSpeed * 0.8)
+			if cinMode == "Orbit" then
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.cos(angle) * distance, height, math.sin(angle) * distance), hrp.Position + Vector3.new(0, 2, 0))
+			elseif cinMode == "Zoom In/Out" then
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(0, height, 8 + math.sin(angle) * 12), hrp.Position + Vector3.new(0, 2, 0))
+			elseif cinMode == "Pan Horizontal" then
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.sin(angle) * 20, height, 15), hrp.Position + Vector3.new(0, 2, 0))
+			elseif cinMode == "Spiral Flythrough" then
+				local rSp = math.clamp(22 - (math.sin(angle) * 8), 6, 28)
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.cos(angle) * rSp, height + math.sin(angle * 2) * 4, math.sin(angle) * rSp), hrp.Position)
+			elseif cinMode == "Low Angle Track" then
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.cos(angle) * 12, 1.2, math.sin(angle) * 12), hrp.Position + Vector3.new(0, 3, 0))
+			elseif cinMode == "Birds Eye View" then
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.cos(angle) * 8, 30, math.sin(angle) * 8), hrp.Position)
+			elseif cinMode == "Dramatic Slow Pan" then
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.cos(angle * 0.3) * 18, 3 + math.sin(angle * 0.3) * 2, math.sin(angle * 0.3) * 18), hrp.Position + Vector3.new(0, 1.5, 0))
+			elseif cinMode == "Target Lock Focus" then
+				local fDist = 6 + math.cos(angle * 1.5) * 3
+				cam.CFrame = CFrame.new(hrp.Position + Vector3.new(math.sin(angle) * fDist, 2.5, math.cos(angle) * fDist), hrp.Position + Vector3.new(0, 2.5, 0))
+			end
+		end)
+	end
+	for _, modeName in ipairs({ "Orbit", "Zoom In/Out", "Pan Horizontal", "Spiral Flythrough", "Low Angle Track", "Birds Eye View", "Dramatic Slow Pan", "Target Lock Focus" }) do
+		sBt(cP, "Mode: " .. modeName, function()
+			cinMode = modeName
+			ShowNotif("Cinematic", "Selected: " .. modeName)
+			if cinActive then playCinematic() end
+		end)
+	end
+	cSl(cP, "Cinematic Speed", 1, 10, 1, function(v) cinSpeed = v end)
+	sBt(cP, "PLAY CINEMATIC", playCinematic)
+	sBt(cP, "STOP CINEMATIC", stopCinematic)
+
+	-- VISUAL (5 MODE + RESET)
+	local function resetVisuals()
+		for _, child in pairs(Ltg:GetChildren()) do
+			if string.find(child.Name, "RLX_") then pcall(function() child:Destroy() end) end
+		end
+		if SG:FindFirstChild("RLX_CinemaBarsContainer") then pcall(function() SG.RLX_CinemaBarsContainer:Destroy() end) end
+		ShowNotif("Visual Screen", "Visual Reset to Normal!")
+	end
+	local function getOrCreateCC()
+		local cc = Ltg:FindFirstChild("RLX_ColorCorrection") or Instance.new("ColorCorrectionEffect", Ltg)
+		cc.Name = "RLX_ColorCorrection"
+		return cc
+	end
+	local function getOrCreateBloom()
+		local b = Ltg:FindFirstChild("RLX_Bloom") or Instance.new("BloomEffect", Ltg)
+		b.Name = "RLX_Bloom"
+		return b
+	end
+	sBt(vP, "HD Realistic / Ultra Graphics", function()
+		resetVisuals()
+		local cc = getOrCreateCC(); cc.Brightness = 0.05; cc.Contrast = 0.25; cc.Saturation = 0.35; cc.TintColor = Color3.fromRGB(255, 248, 235)
+		local bloom = getOrCreateBloom(); bloom.Intensity = 0.6; bloom.Size = 24; bloom.Threshold = 0.8
+		ShowNotif("Visual Screen", "HD Realistic Applied!")
+	end)
+	sBt(vP, "Cinematic Movie Lens", function()
+		resetVisuals()
+		local cc = getOrCreateCC(); cc.Brightness = -0.02; cc.Contrast = 0.3; cc.Saturation = -0.15; cc.TintColor = Color3.fromRGB(250, 240, 220)
+		local container = Instance.new("Frame", SG); container.Name = "RLX_CinemaBarsContainer"; container.Size = UDim2.new(1, 0, 1, 0); container.BackgroundTransparency = 1; container.ZIndex = 9999
+		local topBar = Instance.new("Frame", container); topBar.Size = UDim2.new(1, 0, 0, 50); topBar.BackgroundColor3 = Color3.new(0, 0, 0); topBar.BorderSizePixel = 0
+		local bottomBar = Instance.new("Frame", container); bottomBar.Size = UDim2.new(1, 0, 0, 50); bottomBar.Position = UDim2.new(0, 0, 1, -50); bottomBar.BackgroundColor3 = Color3.new(0, 0, 0); bottomBar.BorderSizePixel = 0
+		ShowNotif("Visual Screen", "Cinematic Movie Lens Applied!")
+	end)
+	sBt(vP, "Black & White (Monochrome)", function()
+		resetVisuals()
+		local cc = getOrCreateCC(); cc.Brightness = 0; cc.Contrast = 0.4; cc.Saturation = -1; cc.TintColor = Color3.new(1, 1, 1)
+		ShowNotif("Visual Screen", "Black & White Applied!")
+	end)
+	sBt(vP, "Cyberpunk / Neon Vibe", function()
+		resetVisuals()
+		local cc = getOrCreateCC(); cc.Brightness = 0.02; cc.Contrast = 0.35; cc.Saturation = 0.5; cc.TintColor = Color3.fromRGB(230, 200, 255)
+		local bloom = getOrCreateBloom(); bloom.Intensity = 1.2; bloom.Size = 30; bloom.Threshold = 0.6
+		ShowNotif("Visual Screen", "Cyberpunk Neon Applied!")
+	end)
+	sBt(vP, "VHS / Vintage Classic", function()
+		resetVisuals()
+		local cc = getOrCreateCC(); cc.Brightness = 0.08; cc.Contrast = 0.15; cc.Saturation = -0.3; cc.TintColor = Color3.fromRGB(240, 230, 210)
+		ShowNotif("Visual Screen", "VHS Vintage Applied!")
+	end)
+	sBt(vP, "Reset Visual (Semula)", resetVisuals)
+
+	-- PARTICLES
+	local activeParticleStyle, charEmitter = "SnowOnly", nil
+	local flashOverlay = Instance.new("Frame", M)
+	flashOverlay.Name = "LightningFlashOverlay"
+	flashOverlay.Size = UDim2.new(1, 0, 1, 0)
+	flashOverlay.BackgroundColor3 = Color3.fromRGB(225, 245, 255)
+	flashOverlay.BackgroundTransparency = 1
+	flashOverlay.BorderSizePixel = 0
+	flashOverlay.Active = false
+	flashOverlay.ZIndex = 13
+
+	task.spawn(function()
+		while task.wait(0.25) do
+			if not SG.Parent then break end
+			if lightningFlashEnabled and M.Visible and math.random() < 0.22 then
+				local tIn = TS:Create(flashOverlay, TweenInfo.new(0.06), { BackgroundTransparency = 0.42 })
+				tIn:Play(); tIn.Completed:Wait()
+				TS:Create(flashOverlay, TweenInfo.new(0.28), { BackgroundTransparency = 1 }):Play()
+			end
+		end
+	end)
+
+	local function clearCharEmitter()
+		if charEmitter then pcall(function() charEmitter:Destroy() end); charEmitter = nil end
+	end
+	local function applyParticleStyle(styleName)
+		activeParticleStyle = styleName
+		clearCharEmitter()
+		if styleName == "None" then
+			lightningFlashEnabled = false; flashOverlay.BackgroundTransparency = 1; setFallMode("None"); return
+		elseif styleName == "SnowOnly" then
+			setFallMode("Snow"); return
+		elseif styleName == "RainDrift" then
+			setFallMode("Rain"); return
+		elseif styleName == "LightningFlash" then
+			lightningFlashEnabled = not lightningFlashEnabled
+			if not lightningFlashEnabled then flashOverlay.BackgroundTransparency = 1 end
+			ShowNotif("Particles", "Kilat Flash " .. (lightningFlashEnabled and "ON" or "OFF")); return
+		end
+		setFallMode("Snow")
+		local root = L.Character and (L.Character:FindFirstChild("HumanoidRootPart") or L.Character:FindFirstChildWhichIsA("BasePart"))
+		if not root then return end
+		local pe = Instance.new("ParticleEmitter", root)
+		pe.Name = "RLX_CharParticle"
+		if currentParticleTextureId ~= "" then pe.Texture = currentParticleTextureId end
+		pe.Color = ColorSequence.new(currentThemeColor, Color3.new(1, 1, 1))
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		pe.Lifetime = NumberRange.new(0.8, 1.6); pe.Rate = 24; pe.Speed = NumberRange.new(1.5, 4); pe.SpreadAngle = Vector2.new(360, 360)
+		charEmitter = pe
+		ShowNotif("Particles", "Style: " .. styleName)
+	end
+	sBt(ptP, "Particle: Smooth Snow", function() applyParticleStyle("SnowOnly") end)
+	sBt(ptP, "Particle: Rain Drift (Hujan)", function() applyParticleStyle("RainDrift") end)
+	sBt(ptP, "Particle: Kilat / Lightning Flash", function() applyParticleStyle("LightningFlash") end)
+	sBt(ptP, "Particle: Aura Ring + Snow", function() applyParticleStyle("Aura Ring") end)
+	sBt(ptP, "Particle: Sparkle Dust + Snow", function() applyParticleStyle("Sparkle Dust") end)
+	sBt(ptP, "Particle: Firefly Drift + Snow", function() applyParticleStyle("Firefly Drift") end)
+	sBt(ptP, "Particle: All OFF", function() applyParticleStyle("None") end)
+
+	local customParticleInput = Instance.new("TextBox")
+	customParticleInput.LayoutOrder = 99
+	customParticleInput.Size = UDim2.new(0.95, 0, 0, 34)
+	customParticleInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	customParticleInput.BackgroundTransparency = 0.18
+	customParticleInput.PlaceholderText = "Particle Texture Asset ID..."
+	customParticleInput.Text = ""
+	customParticleInput.Font = Enum.Font.GothamMedium
+	customParticleInput.TextSize = 10
+	customParticleInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+	customParticleInput.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	customParticleInput.ZIndex = 16
+	customParticleInput.Parent = ptP
+	Instance.new("UICorner", customParticleInput).CornerRadius = UDim.new(0, 6)
+
+	sBt(ptP, "Apply Custom Particle ID", function()
+		local norm = normalizeAssetId(customParticleInput.Text)
+		if norm == "" then ShowNotif("Particles", "Masukkan Particle ID dulu"); return end
+		currentParticleTextureId = norm
+		applyParticleStyle("Custom ID")
+	end)
+
+	-- BG & BTN IMG
 	local autoPrevCard = Instance.new("Frame")
+	autoPrevCard.LayoutOrder = 0
 	autoPrevCard.Size = UDim2.new(0.95, 0, 0, 84)
 	autoPrevCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
 	autoPrevCard.BackgroundTransparency = 0.18
@@ -1433,11 +1711,7 @@ safeRun("OtherTabs", function()
 			autoPrevThumb.ImageTransparency = 1
 			autoPrevIdLbl.Text = "ID: None"
 			autoPrevStatusLbl.Text = "STATUS: Kosong"
-			if applyToMainBg then
-				currentBgImage = ""
-				BgImg.Image = ""
-				BgImg.ImageTransparency = 1
-			end
+			if applyToMainBg then currentBgImage = ""; BgImg.Image = ""; BgImg.ImageTransparency = 1 end
 			if notifyLabel then ShowNotif("Preview", notifyLabel) end
 			return
 		end
@@ -1445,11 +1719,7 @@ safeRun("OtherTabs", function()
 		autoPrevStatusLbl.Text = "STATUS: Loading..."
 		autoPrevThumb.Image = normId
 		autoPrevThumb.ImageTransparency = 0
-		if applyToMainBg then
-			currentBgImage = normId
-			BgImg.Image = normId
-			BgImg.ImageTransparency = bgImageTransparencyPct / 100
-		end
+		if applyToMainBg then currentBgImage = normId; BgImg.Image = normId; BgImg.ImageTransparency = bgImageTransparencyPct / 100 end
 		task.spawn(function()
 			pcall(function() CP:PreloadAsync({ autoPrevThumb }) end)
 			task.wait(0.25)
@@ -1464,24 +1734,20 @@ safeRun("OtherTabs", function()
 		end)
 		if notifyLabel then ShowNotif("Preview", notifyLabel) end
 	end
-
 	applyPreviewAsset(currentBgImage, true, nil)
 
 	cSl(uiImgP, "Frame Transparansi (%)", 0, 80, frameTransparencyPct, function(v)
-		frameTransparencyPct = v
-		applyResponsiveFrameTransparency()
+		frameTransparencyPct = v; applyResponsiveFrameTransparency()
 	end, "%")
-
 	cSl(uiImgP, "BG Image Transparansi (%)", 0, 90, bgImageTransparencyPct, function(v)
-		bgImageTransparencyPct = v
-		if currentBgImage ~= "" then BgImg.ImageTransparency = bgImageTransparencyPct / 100 end
+		bgImageTransparencyPct = v; if currentBgImage ~= "" then BgImg.ImageTransparency = bgImageTransparencyPct / 100 end
 	end, "%")
-
 	for _, bgItem in ipairs(USER_BG_PRESETS) do
 		sBt(uiImgP, bgItem.name, function() applyPreviewAsset(bgItem.id, true, bgItem.name) end)
 	end
 
 	local customBgInput = Instance.new("TextBox")
+	customBgInput.LayoutOrder = 99
 	customBgInput.Size = UDim2.new(0.95, 0, 0, 34)
 	customBgInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 	customBgInput.BackgroundTransparency = 0.18
@@ -1499,79 +1765,16 @@ safeRun("OtherTabs", function()
 		local norm = normalizeAssetId(customBgInput.Text)
 		if norm ~= "" then applyPreviewAsset(norm, false, nil) end
 	end)
-
 	sBt(uiImgP, "Terapkan ID ke Background", function()
 		local norm = normalizeAssetId(customBgInput.Text)
 		if norm == "" then ShowNotif("Preview", "Masukkan Asset ID dulu"); return end
 		applyPreviewAsset(norm, true, "Applied " .. norm)
 	end)
-
 	sBt(uiImgP, "Clear Background", function()
-		customBgInput.Text = ""
-		applyPreviewAsset("", true, "Background Cleared")
+		customBgInput.Text = ""; applyPreviewAsset("", true, "Background Cleared")
 	end)
 
-	-- Player, Lighting, Cinematic, Visual, Particles, Tools, Themes
-	local _WS, _JP, Nc, aFling, infJumpActive, bhopActive = 16, 50, false, false, false, false
-	local function applyMovement()
-		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
-		if hum and hum.Health > 0 then hum.WalkSpeed = _WS; hum.UseJumpPower = true; hum.JumpPower = _JP end
-	end
-	R.Heartbeat:Connect(function()
-		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
-		local hrp = L.Character and L.Character:FindFirstChild("HumanoidRootPart")
-		if hum and hum.Health > 0 then
-			if hum.WalkSpeed ~= _WS then hum.WalkSpeed = _WS end
-			if hum.JumpPower ~= _JP then hum.UseJumpPower = true; hum.JumpPower = _JP end
-			if bhopActive and hum.FloorMaterial ~= Enum.Material.Air then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-		end
-		if aFling and hrp then
-			if hrp.AssemblyLinearVelocity.Magnitude > 45 then hrp.AssemblyLinearVelocity = Vector3.zero end
-			if hrp.AssemblyAngularVelocity.Magnitude > 45 then hrp.AssemblyAngularVelocity = Vector3.zero end
-		end
-	end)
-	U.JumpRequest:Connect(function()
-		if infJumpActive and L.Character then
-			local hum = L.Character:FindFirstChildOfClass("Humanoid")
-			if hum and hum.Health > 0 then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-		end
-	end)
-	R.Stepped:Connect(function()
-		if Nc and L.Character then
-			pcall(function()
-				for _, part in ipairs(L.Character:GetDescendants()) do
-					if part:IsA("BasePart") then part.CanCollide = false end
-				end
-			end)
-		end
-	end)
-	cSl(pP, "WalkSpeed", 16, 120, 16, function(v) _WS = v; applyMovement() end)
-	cSl(pP, "JumpPower", 50, 200, 50, function(v) _JP = v; applyMovement() end)
-	sBt(pP, "Noclip: OFF", function(_, lbl) Nc = not Nc; lbl.Text = "<font color='rgb(245,255,250)'><b>Noclip: " .. (Nc and "ON" or "OFF") .. "</b></font>" end)
-	sBt(pP, "Anti-Fling: OFF", function(_, lbl) aFling = not aFling; lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-Fling: " .. (aFling and "ON" or "OFF") .. "</b></font>" end)
-	sBt(pP, "Infinite Jump: OFF", function(_, lbl) infJumpActive = not infJumpActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>" end)
-	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl) bhopActive = not bhopActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>" end)
-
-	sBt(lP, "Morning (06:00)", function() Ltg.ClockTime = 6 end)
-	sBt(lP, "Day (12:00)", function() Ltg.ClockTime = 12 end)
-	sBt(lP, "Sunset (17:30)", function() Ltg.ClockTime = 17.5 end)
-	sBt(lP, "Night (00:00)", function() Ltg.ClockTime = 0 end)
-	sBt(lP, "Fullbright", function() Ltg.Brightness = 2; Ltg.ClockTime = 14; Ltg.FogEnd = 100000; Ltg.GlobalShadows = false end)
-
-	sBt(cP, "Reset Camera", function()
-		local cam = getCam()
-		if cam then cam.CameraType = Enum.CameraType.Custom end
-	end)
-	sBt(vP, "Reset Lighting Effects", function()
-		for _, child in pairs(Ltg:GetChildren()) do
-			if string.find(child.Name, "RLX_") then pcall(function() child:Destroy() end) end
-		end
-	end)
-
-	sBt(ptP, "Particle: Smooth Snow", function() setFallMode("Snow") end)
-	sBt(ptP, "Particle: Rain Drift", function() setFallMode("Rain") end)
-	sBt(ptP, "Particle: All OFF", function() setFallMode("None") end)
-
+	-- TOOLS
 	local antiAfkConn = nil
 	sBt(sToolsP, "Anti-AFK: OFF", function(_, lbl)
 		if not antiAfkConn then
@@ -1591,13 +1794,21 @@ safeRun("OtherTabs", function()
 		if #P:GetPlayers() <= 1 then TS_Svc:Teleport(game.PlaceId, L)
 		else TS_Svc:TeleportToPlaceInstance(game.PlaceId, game.JobId, L) end
 	end)
+	sBt(sToolsP, "Snow Particles: ON", function(_, lbl)
+		if uiFallEnabled then setFallMode("None"); lbl.Text = "<font color='rgb(245,255,250)'><b>Snow Particles: OFF</b></font>"
+		else setFallMode("Snow"); lbl.Text = "<font color='rgb(245,255,250)'><b>Snow Particles: ON</b></font>" end
+	end)
 
+	-- THEMES (8 PRESET)
 	local THEME_PRESETS = {
 		{ name = "Emerald Luxury", main = Color3.fromRGB(0, 230, 118), active = Color3.fromRGB(16, 78, 48), hover = Color3.fromRGB(18, 62, 40) },
 		{ name = "Gold Executive", main = Color3.fromRGB(228, 185, 65), active = Color3.fromRGB(66, 52, 16), hover = Color3.fromRGB(54, 42, 14) },
 		{ name = "Cyan Neon", main = Color3.fromRGB(0, 225, 255), active = Color3.fromRGB(14, 62, 74), hover = Color3.fromRGB(16, 50, 60) },
 		{ name = "Royal Violet", main = Color3.fromRGB(168, 85, 247), active = Color3.fromRGB(52, 24, 82), hover = Color3.fromRGB(42, 20, 66) },
 		{ name = "Crimson Velvet", main = Color3.fromRGB(244, 63, 94), active = Color3.fromRGB(76, 18, 30), hover = Color3.fromRGB(60, 16, 26) },
+		{ name = "Sunset Amber", main = Color3.fromRGB(251, 146, 60), active = Color3.fromRGB(78, 42, 16), hover = Color3.fromRGB(62, 34, 14) },
+		{ name = "Sakura Rose", main = Color3.fromRGB(244, 114, 182), active = Color3.fromRGB(76, 28, 56), hover = Color3.fromRGB(60, 22, 44) },
+		{ name = "Arctic Ice", main = Color3.fromRGB(125, 211, 252), active = Color3.fromRGB(22, 58, 78), hover = Color3.fromRGB(18, 46, 62) },
 	}
 	for _, tp in ipairs(THEME_PRESETS) do
 		sBt(thP, "Theme: " .. tp.name, function()
@@ -1613,7 +1824,7 @@ safeRun("OtherTabs", function()
 			end
 			local rgbStr = toRgbStr(currentThemeColor)
 			tgLbl.Text = "<b><font color='rgb(" .. rgbStr .. ")'>RLX</font> HUB</b>"
-			TB.Text = "<font color='rgb(" .. rgbStr .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>DRAG &amp; AUTO-RESPONSIVE</i></font>"
+			TB.Text = "<font color='rgb(" .. rgbStr .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE EDITION</i></font>"
 			refreshAllGradients()
 			updateStatsLabel()
 			refreshTabVisuals()
@@ -1623,7 +1834,7 @@ safeRun("OtherTabs", function()
 end)
 
 -- ====================================================================
--- DAFTAR TAB (LENGKAP + UKURAN PAS)
+-- REGISTER ALL 12 TABS IN ORDER
 -- ====================================================================
 safeRun("TabsInit", function()
 	cTb("HOME", "Home")

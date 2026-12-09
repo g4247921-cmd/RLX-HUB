@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - COMPLETE ALL TABS, ORDERED SIDEBAR & PROPORTIONAL ICONS
+-- RLX HUB - CENTERED TAB TEXT, FULL THEME TEXT SYNC & 360 GRADIENT TWEEN
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -42,7 +42,9 @@ if oldGui then
 	pcall(function() oldGui:Destroy() end)
 end
 
--- State Tema & Gambar
+-- ====================================================================
+-- KONFIGURASI TEMA & ASSET
+-- ====================================================================
 local currentThemeColor = Color3.fromRGB(0, 230, 118)
 local currentAccentGreen = Color3.fromRGB(0, 230, 118)
 local currentTabActiveBg = Color3.fromRGB(16, 78, 48)
@@ -52,7 +54,8 @@ local frameTransparencyPct = 20
 local bgImageTransparencyPct = 15
 local defaultFrameTransparency = frameTransparencyPct / 100
 
-local TAB_BTN_IMAGE = "rbxassetid://78961022149265"
+local TAB_IMAGE_ASSET = "rbxassetid://78961022149265"
+local useTabImageBg = true
 
 local USER_BG_PRESETS = {
 	{ name = "Live BG 1 • 114557874881878", id = "rbxassetid://114557874881878" },
@@ -157,18 +160,34 @@ local function makeSmoothDraggable(dragHandle, targetFrame, onDragChanged)
 	end)
 end
 
+-- ====================================================================
+-- GRADIENT 360 TWEEN & THEME SYNC REGISTRIES
+-- ====================================================================
 local activeGradientTweens = {}
+local themeTextLabels = {}
+local accentColorFrames = {}
+local themeStrokes = {}
+local responsiveFrames = {}
+local styledTabImgLabels = {}
+
+local function buildThemeColorSequence()
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, currentAccentGreen),
+		ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.7, currentThemeColor),
+		ColorSequenceKeypoint.new(1, currentAccentGreen)
+	})
+end
+
 local function attachGradient360(target, duration)
 	if not target then return end
 	safeRun("Gradient360", function()
-		local grad = target:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient")
-		grad.Parent = target
-		grad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, currentAccentGreen),
-			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(0.75, currentThemeColor),
-			ColorSequenceKeypoint.new(1, currentAccentGreen)
-		})
+		local grad = target:FindFirstChildOfClass("UIGradient")
+		if not grad then
+			grad = Instance.new("UIGradient")
+			grad.Parent = target
+		end
+		grad.Color = buildThemeColorSequence()
 		grad.Rotation = 0
 
 		local tween = TS:Create(
@@ -181,15 +200,37 @@ local function attachGradient360(target, duration)
 	end)
 end
 
-local function refreshAllGradients()
+local function registerThemeText(labelObj, formatterFn)
+	if not labelObj then return end
+	table.insert(themeTextLabels, { label = labelObj, formatter = formatterFn })
+end
+
+local function refreshAllThemeColors()
+	local seq = buildThemeColorSequence()
 	for _, item in ipairs(activeGradientTweens) do
 		if item.gradient and item.gradient.Parent then
-			item.gradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, currentAccentGreen),
-				ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 255, 255)),
-				ColorSequenceKeypoint.new(0.75, currentThemeColor),
-				ColorSequenceKeypoint.new(1, currentAccentGreen)
-			})
+			item.gradient.Color = seq
+		end
+	end
+	for _, st in ipairs(themeStrokes) do
+		if st and st.Parent then
+			st.Color = currentThemeColor
+		end
+	end
+	for _, fr in ipairs(accentColorFrames) do
+		if fr and fr.Parent then
+			fr.BackgroundColor3 = currentAccentGreen
+		end
+	end
+	for _, entry in ipairs(themeTextLabels) do
+		if entry.label and entry.label.Parent then
+			if entry.formatter then
+				pcall(function()
+					entry.label.Text = entry.formatter(currentThemeColor, toRgbStr(currentThemeColor))
+				end)
+			else
+				entry.label.TextColor3 = currentThemeColor
+			end
 		end
 	end
 end
@@ -209,7 +250,7 @@ local function sL(u)
 end
 
 -- ====================================================================
--- MAIN GUI
+-- MAIN GUI & SHARED STYLING HELPERS
 -- ====================================================================
 local SG = Instance.new("ScreenGui")
 SG.Name = "RLX_ANJASZ"
@@ -234,10 +275,6 @@ NotifyContainer.BackgroundTransparency = 1
 NotifyContainer.ZIndex = 50
 NotifyContainer.Parent = SG
 
-local accentColorFrames = {}
-local themeStrokes = {}
-local responsiveFrames = {}
-
 local function registerResponsiveFrame(frameObj, baseTrans)
 	table.insert(responsiveFrames, { frame = frameObj, base = baseTrans or 0.18 })
 end
@@ -258,30 +295,49 @@ local function addLuxuryColorFrame(parent, width, height, xOffset)
 	return frameAccent
 end
 
-local function attachTabBadgeIcon(parentBtn, xPos, badgeSize)
-	local sz = badgeSize or 22
-	local ic = Instance.new("ImageLabel")
-	ic.Name = "TabBadgeIcon"
-	ic.Size = UDim2.new(0, sz, 0, sz)
-	ic.Position = UDim2.new(0, xPos or 10, 0.5, -math.floor(sz / 2))
-	ic.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-	ic.BackgroundTransparency = 0.25
-	ic.Image = TAB_BTN_IMAGE
-	ic.ImageColor3 = Color3.fromRGB(255, 255, 255)
-	ic.ImageTransparency = 0
-	ic.ScaleType = Enum.ScaleType.Fit
-	ic.Active = false
-	ic.ZIndex = (parentBtn.ZIndex or 15) + 2
-	ic.Parent = parentBtn
-	Instance.new("UICorner", ic).CornerRadius = UDim.new(0, 6)
+local function attachFullTabArtwork(parentBtn, imgTrans)
+	local bgArt = Instance.new("ImageLabel")
+	bgArt.Name = "TabFullArtwork"
+	bgArt.Size = UDim2.new(1, 0, 1, 0)
+	bgArt.Position = UDim2.new(0, 0, 0, 0)
+	bgArt.BackgroundTransparency = 1
+	bgArt.Image = TAB_IMAGE_ASSET
+	bgArt.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	bgArt.ImageTransparency = imgTrans or 0.35
+	bgArt.ScaleType = Enum.ScaleType.Crop
+	bgArt.Visible = useTabImageBg
+	bgArt.Active = false
+	bgArt.ZIndex = (parentBtn.ZIndex or 15) + 1
+	bgArt.Parent = parentBtn
+	Instance.new("UICorner", bgArt).CornerRadius = UDim.new(0, 6)
 
-	local icStroke = Instance.new("UIStroke")
-	icStroke.Thickness = 1
-	icStroke.Transparency = 0.35
-	icStroke.Color = currentThemeColor
-	icStroke.Parent = ic
-	table.insert(themeStrokes, icStroke)
-	return ic
+	local scrim = Instance.new("Frame")
+	scrim.Name = "TabTextScrim"
+	scrim.Size = UDim2.new(1, 0, 1, 0)
+	scrim.Position = UDim2.new(0, 0, 0, 0)
+	scrim.BackgroundColor3 = Color3.fromRGB(8, 16, 12)
+	scrim.BackgroundTransparency = 0.42
+	scrim.BorderSizePixel = 0
+	scrim.Active = false
+	scrim.ZIndex = (parentBtn.ZIndex or 15) + 2
+	scrim.Parent = parentBtn
+	Instance.new("UICorner", scrim).CornerRadius = UDim.new(0, 6)
+
+	table.insert(styledTabImgLabels, { art = bgArt, scrim = scrim })
+	return bgArt, scrim
+end
+
+local function applyReadableTextStyle(textLabelObj, strokeColor)
+	textLabelObj.TextColor3 = Color3.fromRGB(255, 255, 255)
+	textLabelObj.TextStrokeColor3 = strokeColor or Color3.fromRGB(0, 0, 0)
+	textLabelObj.TextStrokeTransparency = 0.15
+	local tStroke = Instance.new("UIStroke")
+	tStroke.Thickness = 1.15
+	tStroke.Color = Color3.fromRGB(5, 10, 8)
+	tStroke.Transparency = 0.25
+	tStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	tStroke.Parent = textLabelObj
+	return tStroke
 end
 
 local function ShowNotif(title, message)
@@ -313,26 +369,30 @@ local function ShowNotif(title, message)
 			nTitle.Position = UDim2.new(0, 14, 0, 5)
 			nTitle.RichText = true
 			nTitle.Text = "<font color='rgb(" .. cHex .. ")'><b>" .. string.upper(title) .. "</b></font>"
-			nTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 			nTitle.Font = Enum.Font.GothamBold
 			nTitle.TextSize = 10
 			nTitle.BackgroundTransparency = 1
 			nTitle.TextXAlignment = Enum.TextXAlignment.Left
 			nTitle.Active = false
 			nTitle.Parent = NotifBox
+			applyReadableTextStyle(nTitle)
+			attachGradient360(nTitle, 3.4)
+			registerThemeText(nTitle, function(_, hex)
+				return "<font color='rgb(" .. hex .. ")'><b>" .. string.upper(title) .. "</b></font>"
+			end)
 
 			local nMsg = Instance.new("TextLabel")
 			nMsg.Size = UDim2.new(1, -20, 0, 18)
 			nMsg.Position = UDim2.new(0, 14, 0, 24)
 			nMsg.RichText = true
 			nMsg.Text = "<i>" .. message .. "</i>"
-			nMsg.TextColor3 = Color3.fromRGB(225, 245, 235)
 			nMsg.Font = Enum.Font.GothamMedium
 			nMsg.TextSize = 9
 			nMsg.BackgroundTransparency = 1
 			nMsg.TextXAlignment = Enum.TextXAlignment.Left
 			nMsg.Active = false
 			nMsg.Parent = NotifBox
+			applyReadableTextStyle(nMsg)
 
 			TS:Create(NotifBox, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 				Position = UDim2.new(0, 0, 0, NotifBox.Position.Y.Offset)
@@ -355,7 +415,7 @@ end
 -- ====================================================================
 local M = Instance.new("Frame")
 M.Name = "MainHubFrame"
-M.Size = UDim2.new(0, 640, 0, 375)
+M.Size = UDim2.new(0, 650, 0, 380)
 M.BackgroundColor3 = Color3.fromRGB(9, 15, 13)
 M.BackgroundTransparency = defaultFrameTransparency
 M.BorderSizePixel = 0
@@ -505,21 +565,25 @@ Tg.ZIndex = 25
 Tg.Parent = SG
 Instance.new("UICorner", Tg).CornerRadius = UDim.new(0, 8)
 addLuxuryColorFrame(Tg, 3, 0.65, 5)
-attachTabBadgeIcon(Tg, 11, 22)
+attachFullTabArtwork(Tg, 0.45)
 
 local tgLbl = Instance.new("TextLabel")
-tgLbl.Size = UDim2.new(1, -44, 1, 0)
-tgLbl.Position = UDim2.new(0, 38, 0, 0)
+tgLbl.Size = UDim2.new(1, -16, 1, 0)
+tgLbl.Position = UDim2.new(0, 8, 0, 0)
 tgLbl.BackgroundTransparency = 1
 tgLbl.RichText = true
 tgLbl.Text = "<b><font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>RLX</font> HUB</b>"
-tgLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 tgLbl.Font = Enum.Font.GothamBold
 tgLbl.TextSize = 12
-tgLbl.TextXAlignment = Enum.TextXAlignment.Left
+tgLbl.TextXAlignment = Enum.TextXAlignment.Center
 tgLbl.Active = false
-tgLbl.ZIndex = 27
+tgLbl.ZIndex = 28
 tgLbl.Parent = Tg
+applyReadableTextStyle(tgLbl)
+attachGradient360(tgLbl, 3.0)
+registerThemeText(tgLbl, function(_, hex)
+	return "<b><font color='rgb(" .. hex .. ")'>RLX</font> HUB</b>"
+end)
 
 local tgStroke = Instance.new("UIStroke")
 tgStroke.Thickness = 1.35
@@ -538,12 +602,11 @@ DragHeader.ZIndex = 19
 DragHeader.Parent = M
 
 local TB = Instance.new("TextLabel")
-TB.Size = UDim2.new(1, -195, 1, 0)
-TB.Position = UDim2.new(0, 182, 0, 0)
+TB.Size = UDim2.new(1, -200, 1, 0)
+TB.Position = UDim2.new(0, 186, 0, 0)
 TB.BackgroundTransparency = 1
 TB.RichText = true
-TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE EDITION</i></font>"
-TB.TextColor3 = Color3.fromRGB(255, 255, 255)
+TB.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX HUB</b></font>  <font color='rgb(220,240,230)'>|  <i>EXECUTIVE EDITION</i></font>"
 TB.Font = Enum.Font.GothamBold
 TB.TextSize = 11
 TB.TextXAlignment = Enum.TextXAlignment.Left
@@ -551,6 +614,11 @@ TB.TextTruncate = Enum.TextTruncate.AtEnd
 TB.Active = false
 TB.ZIndex = 19
 TB.Parent = DragHeader
+applyReadableTextStyle(TB)
+attachGradient360(TB, 3.5)
+registerThemeText(TB, function(_, hex)
+	return "<font color='rgb(" .. hex .. ")'><b>RLX HUB</b></font>  <font color='rgb(220,240,230)'>|  <i>EXECUTIVE EDITION</i></font>"
+end)
 
 local CB = Instance.new("TextButton")
 CB.Name = "CloseButtonX"
@@ -565,6 +633,8 @@ CB.TextSize = 16
 CB.Font = Enum.Font.GothamBold
 CB.ZIndex = 22
 CB.Parent = M
+applyReadableTextStyle(CB)
+registerThemeText(CB, nil)
 
 local function applyResponsiveFrameTransparency()
 	defaultFrameTransparency = math.clamp(frameTransparencyPct / 100, 0, 0.92)
@@ -598,20 +668,24 @@ local sLbl = Instance.new("TextLabel")
 sLbl.Size = UDim2.new(1, 0, 1, 0)
 sLbl.BackgroundTransparency = 1
 sLbl.RichText = true
-sLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> --</font>  |  <font color='rgb(200,235,218)'><b>PING:</b> -- ms</font>"
-sLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+sLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> --</font>  |  <font color='rgb(220,245,232)'><b>PING:</b> -- ms</font>"
 sLbl.Font = Enum.Font.GothamBold
 sLbl.TextSize = 10
 sLbl.TextXAlignment = Enum.TextXAlignment.Right
 sLbl.Active = false
 sLbl.ZIndex = 15
 sLbl.Parent = sF
+applyReadableTextStyle(sLbl)
 
 local currentFpsVal = "--"
 local currentPingVal = "--"
 local function updateStatsLabel()
-	sLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> " .. tostring(currentFpsVal) .. "</font>  |  <font color='rgb(200,235,218)'><b>PING:</b> " .. tostring(currentPingVal) .. " ms</font>"
+	sLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>FPS:</b> " .. tostring(currentFpsVal) .. "</font>  |  <font color='rgb(220,245,232)'><b>PING:</b> " .. tostring(currentPingVal) .. " ms</font>"
 end
+registerThemeText(sLbl, function()
+	updateStatsLabel()
+	return sLbl.Text
+end)
 
 local fC, lFU = 0, os.clock()
 R.RenderStepped:Connect(function()
@@ -676,11 +750,11 @@ CB.MouseButton1Click:Connect(function()
 end)
 
 -- ====================================================================
--- SIDEBAR & TAB LIST TERATUR (LAYOUTORDER 1..12)
+-- SIDEBAR & TAB LIST TERATUR (1..12) + TEKS DI TENGAH TAB BUTTON IMG
 -- ====================================================================
 local Sb = Instance.new("ScrollingFrame")
 Sb.Name = "Sidebar"
-Sb.Size = UDim2.new(0, 158, 1, -58)
+Sb.Size = UDim2.new(0, 162, 1, -58)
 Sb.Position = UDim2.new(0, 12, 0, 44)
 Sb.BackgroundColor3 = Color3.fromRGB(9, 18, 14)
 Sb.BackgroundTransparency = 0.25
@@ -709,8 +783,8 @@ sPd.PaddingBottom = UDim.new(0, 8)
 sPd.Parent = Sb
 
 local Ct = Instance.new("Frame")
-Ct.Size = UDim2.new(1, -192, 1, -58)
-Ct.Position = UDim2.new(0, 180, 0, 44)
+Ct.Size = UDim2.new(1, -196, 1, -58)
+Ct.Position = UDim2.new(0, 184, 0, 44)
 Ct.BackgroundTransparency = 1
 Ct.Active = false
 Ct.ZIndex = 14
@@ -751,24 +825,27 @@ end
 
 local tabButtons = {}
 local function refreshTabVisuals()
+	local hex = toRgbStr(currentThemeColor)
 	for _, item in ipairs(tabButtons) do
 		local isSelected = (item.PageName == activeTabName)
 		if isSelected then
-			item.Label.Text = "<font color='rgb(255,255,255)'><b>" .. item.RawTitle .. "</b></font>"
+			item.Label.Text = "<font color='rgb(" .. hex .. ")'><b>" .. item.RawTitle .. "</b></font>"
 			item.Button.BackgroundColor3 = currentTabActiveBg
-			item.Button.BackgroundTransparency = 0.2
+			item.Button.BackgroundTransparency = 0.15
 			item.ColorBar.BackgroundColor3 = currentThemeColor
 			item.ColorBar.BackgroundTransparency = 0
 			item.Stroke.Color = currentThemeColor
 			item.Stroke.Transparency = 0.05
+			item.Scrim.BackgroundTransparency = 0.30
 		else
-			item.Label.Text = "<font color='rgb(210,235,222)'><b>" .. item.RawTitle .. "</b></font>"
+			item.Label.Text = "<font color='rgb(245,252,248)'><b>" .. item.RawTitle .. "</b></font>"
 			item.Button.BackgroundColor3 = Color3.fromRGB(14, 26, 21)
-			item.Button.BackgroundTransparency = 0.35
+			item.Button.BackgroundTransparency = 0.25
 			item.ColorBar.BackgroundColor3 = currentThemeColor
-			item.ColorBar.BackgroundTransparency = 0.55
+			item.ColorBar.BackgroundTransparency = 0.45
 			item.Stroke.Color = currentThemeColor
-			item.Stroke.Transparency = 0.65
+			item.Stroke.Transparency = 0.55
+			item.Scrim.BackgroundTransparency = 0.46
 		end
 	end
 end
@@ -787,42 +864,47 @@ local function cTb(t, n)
 	local b = Instance.new("TextButton")
 	b.Name = "Tab_" .. n
 	b.LayoutOrder = tabOrderCounter
-	b.Size = UDim2.new(0.94, 0, 0, 32)
+	b.Size = UDim2.new(0.95, 0, 0, 32)
 	b.BackgroundColor3 = Color3.fromRGB(14, 26, 21)
-	b.BackgroundTransparency = 0.35
+	b.BackgroundTransparency = 0.25
 	b.Text = ""
 	b.AutoButtonColor = true
 	b.BorderSizePixel = 0
+	b.ClipsDescendants = true
 	b.ZIndex = 16
 	b.Parent = Sb
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 
-	local colorBar = addLuxuryColorFrame(b, 3, 0.65, 4)
-	colorBar.BackgroundTransparency = 0.55
+	local colorBar = addLuxuryColorFrame(b, 3, 0.7, 4)
+	colorBar.BackgroundTransparency = 0.45
 
-	attachTabBadgeIcon(b, 9, 22)
+	local _, scrim = attachFullTabArtwork(b, 0.32)
 
+	-- Teks di tengah area tab button image
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -38, 1, 0)
-	lbl.Position = UDim2.new(0, 36, 0, 0)
+	lbl.Size = UDim2.new(1, -18, 1, 0)
+	lbl.Position = UDim2.new(0, 9, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
-	lbl.Text = "<font color='rgb(210,235,222)'><b>" .. t .. "</b></font>"
-	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	lbl.Text = "<font color='rgb(245,252,248)'><b>" .. t .. "</b></font>"
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 10
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextXAlignment = Enum.TextXAlignment.Center
+	lbl.TextYAlignment = Enum.TextYAlignment.Center
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.Active = false
-	lbl.ZIndex = 18
+	lbl.ZIndex = 19
 	lbl.Parent = b
+	applyReadableTextStyle(lbl)
+	attachGradient360(lbl, 3.6)
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 1
-	stroke.Transparency = 0.65
+	stroke.Transparency = 0.55
 	stroke.Color = currentThemeColor
 	stroke.Parent = b
 	table.insert(themeStrokes, stroke)
+	attachGradient360(stroke, 3.0)
 
 	b.Activated:Connect(function()
 		Ck()
@@ -835,7 +917,8 @@ local function cTb(t, n)
 		PageName = n,
 		RawTitle = t,
 		ColorBar = colorBar,
-		Stroke = stroke
+		Stroke = stroke,
+		Scrim = scrim
 	})
 	return b
 end
@@ -866,11 +949,12 @@ local function sBt(parent, text, callback)
 	b.Text = ""
 	b.AutoButtonColor = true
 	b.BorderSizePixel = 0
+	b.ClipsDescendants = true
 	b.ZIndex = 16
 	b.Parent = parent
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	addLuxuryColorFrame(b, 3, 0.65, 5)
-	attachTabBadgeIcon(b, 10, 22)
+	attachFullTabArtwork(b, 0.42)
 	registerResponsiveFrame(b, 0.18)
 
 	local stroke = Instance.new("UIStroke")
@@ -879,21 +963,23 @@ local function sBt(parent, text, callback)
 	stroke.Color = currentThemeColor
 	stroke.Parent = b
 	table.insert(themeStrokes, stroke)
+	attachGradient360(stroke, 3.2)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -42, 1, 0)
-	lbl.Position = UDim2.new(0, 38, 0, 0)
+	lbl.Size = UDim2.new(1, -20, 1, 0)
+	lbl.Position = UDim2.new(0, 14, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
-	lbl.Text = "<font color='rgb(245,255,250)'><b>" .. text .. "</b></font>"
-	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	lbl.Text = "<font color='rgb(255,255,255)'><b>" .. text .. "</b></font>"
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 11
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.Active = false
-	lbl.ZIndex = 18
+	lbl.ZIndex = 19
 	lbl.Parent = b
+	applyReadableTextStyle(lbl)
+	attachGradient360(lbl, 3.8)
 
 	b.Activated:Connect(function()
 		Ck()
@@ -917,6 +1003,14 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	addLuxuryColorFrame(holder, 3, 0.68, 5)
 	registerResponsiveFrame(holder, 0.18)
 
+	local hStroke = Instance.new("UIStroke")
+	hStroke.Thickness = 1
+	hStroke.Transparency = 0.65
+	hStroke.Color = currentThemeColor
+	hStroke.Parent = holder
+	table.insert(themeStrokes, hStroke)
+	attachGradient360(hStroke, 3.4)
+
 	local curVal = defaultVal or minVal
 	local sfx = suffix or ""
 	local lbl = Instance.new("TextLabel")
@@ -924,13 +1018,13 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	lbl.Position = UDim2.new(0, 14, 0, 4)
 	lbl.BackgroundTransparency = 1
 	lbl.Text = labelText .. " : " .. tostring(curVal) .. sfx
-	lbl.TextColor3 = Color3.fromRGB(240, 250, 245)
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 10
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.Active = false
 	lbl.ZIndex = 16
 	lbl.Parent = holder
+	applyReadableTextStyle(lbl)
 
 	local track = Instance.new("Frame")
 	track.Size = UDim2.new(1, -24, 0, 8)
@@ -950,6 +1044,7 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	fill.Parent = track
 	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 	table.insert(accentColorFrames, fill)
+	attachGradient360(fill, 2.6)
 
 	local dragging = false
 	local function applyFromInput(input)
@@ -986,7 +1081,7 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 end
 
 -- ====================================================================
--- HOME & RULES & MAINSCRIP
+-- 1. HOME & 2. RULES & 3. MAINSCRIP
 -- ====================================================================
 safeRun("HomeRulesMainScrip", function()
 	local Pr = Instance.new("Frame")
@@ -999,6 +1094,14 @@ safeRun("HomeRulesMainScrip", function()
 	Instance.new("UICorner", Pr).CornerRadius = UDim.new(0, 8)
 	addLuxuryColorFrame(Pr, 3, 0.75, 5)
 	registerResponsiveFrame(Pr, 0.18)
+
+	local prStroke = Instance.new("UIStroke")
+	prStroke.Thickness = 1
+	prStroke.Transparency = 0.6
+	prStroke.Color = currentThemeColor
+	prStroke.Parent = Pr
+	table.insert(themeStrokes, prStroke)
+	attachGradient360(prStroke, 3.2)
 
 	local Av = Instance.new("ImageLabel")
 	Av.Size = UDim2.new(0, 56, 0, 56)
@@ -1017,8 +1120,7 @@ safeRun("HomeRulesMainScrip", function()
 	uT.Size = UDim2.new(1, -90, 0, 36)
 	uT.Position = UDim2.new(0, 82, 0, 12)
 	uT.RichText = true
-	uT.Text = "<font color='rgb(195,225,210)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>" .. L.Name .. "</b></font>"
-	uT.TextColor3 = Color3.fromRGB(255, 255, 255)
+	uT.Text = "<font color='rgb(215,240,228)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>" .. L.Name .. "</b></font>"
 	uT.Font = Enum.Font.GothamBold
 	uT.TextSize = 12
 	uT.BackgroundTransparency = 1
@@ -1026,13 +1128,17 @@ safeRun("HomeRulesMainScrip", function()
 	uT.Active = false
 	uT.ZIndex = 16
 	uT.Parent = Pr
+	applyReadableTextStyle(uT)
+	attachGradient360(uT, 3.5)
+	registerThemeText(uT, function(_, hex)
+		return "<font color='rgb(215,240,228)'><i>Welcome Executive,</i></font>\n<font color='rgb(" .. hex .. ")'><b>" .. L.Name .. "</b></font>"
+	end)
 
 	local liveTime = Instance.new("TextLabel")
 	liveTime.Size = UDim2.new(1, -90, 0, 24)
 	liveTime.Position = UDim2.new(0, 82, 0, 54)
 	liveTime.RichText = true
 	liveTime.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>LOCAL TIME:</b> --:--:--</font>"
-	liveTime.TextColor3 = Color3.fromRGB(255, 255, 255)
 	liveTime.Font = Enum.Font.GothamBold
 	liveTime.TextSize = 11
 	liveTime.BackgroundTransparency = 1
@@ -1040,14 +1146,24 @@ safeRun("HomeRulesMainScrip", function()
 	liveTime.Active = false
 	liveTime.ZIndex = 16
 	liveTime.Parent = Pr
+	applyReadableTextStyle(liveTime)
+	attachGradient360(liveTime, 3.5)
+
+	local function refreshLiveTimeText()
+		pcall(function()
+			local LT = os.date("*t")
+			liveTime.Text = string.format("<font color='rgb(%s)'><b>LOCAL TIME:</b> %02d:%02d:%02d</font>", toRgbStr(currentThemeColor), LT.hour, LT.min, LT.sec)
+		end)
+	end
+	registerThemeText(liveTime, function()
+		refreshLiveTimeText()
+		return liveTime.Text
+	end)
 
 	task.spawn(function()
 		while task.wait(0.5) do
 			if not SG.Parent then break end
-			pcall(function()
-				local LT = os.date("*t")
-				liveTime.Text = string.format("<font color='rgb(%s)'><b>LOCAL TIME:</b> %02d:%02d:%02d</font>", toRgbStr(currentThemeColor), LT.hour, LT.min, LT.sec)
-			end)
+			refreshLiveTimeText()
 		end
 	end)
 
@@ -1062,19 +1178,31 @@ safeRun("HomeRulesMainScrip", function()
 	addLuxuryColorFrame(sInfo, 3, 0.72, 5)
 	registerResponsiveFrame(sInfo, 0.18)
 
+	local siStroke = Instance.new("UIStroke")
+	siStroke.Thickness = 1
+	siStroke.Transparency = 0.6
+	siStroke.Color = currentThemeColor
+	siStroke.Parent = sInfo
+	table.insert(themeStrokes, siStroke)
+	attachGradient360(siStroke, 3.2)
+
 	local siLbl = Instance.new("TextLabel")
 	siLbl.Size = UDim2.new(1, -20, 1, 0)
 	siLbl.Position = UDim2.new(0, 14, 0, 0)
 	siLbl.BackgroundTransparency = 1
 	siLbl.RichText = true
-	siLbl.Text = "<b>PLACE ID:</b> <font color='rgb(200,235,218)'>" .. game.PlaceId .. "</font>\n<b>PLAYERS:</b> <font color='rgb(200,235,218)'>" .. #P:GetPlayers() .. " / " .. P.MaxPlayers .. "</font>"
-	siLbl.TextColor3 = Color3.fromRGB(240, 250, 245)
+	siLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>PLACE ID:</b></font> <font color='rgb(220,245,232)'>" .. game.PlaceId .. "</font>\n<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>PLAYERS:</b></font> <font color='rgb(220,245,232)'>" .. #P:GetPlayers() .. " / " .. P.MaxPlayers .. "</font>"
 	siLbl.Font = Enum.Font.GothamBold
 	siLbl.TextSize = 11
 	siLbl.TextXAlignment = Enum.TextXAlignment.Left
 	siLbl.Active = false
 	siLbl.ZIndex = 16
 	siLbl.Parent = sInfo
+	applyReadableTextStyle(siLbl)
+	attachGradient360(siLbl, 3.6)
+	registerThemeText(siLbl, function(_, hex)
+		return "<font color='rgb(" .. hex .. ")'><b>PLACE ID:</b></font> <font color='rgb(220,245,232)'>" .. game.PlaceId .. "</font>\n<font color='rgb(" .. hex .. ")'><b>PLAYERS:</b></font> <font color='rgb(220,245,232)'>" .. #P:GetPlayers() .. " / " .. P.MaxPlayers .. "</font>"
+	end)
 
 	sBt(hP, "COPY DISCORD LINK", function()
 		if setclipboard then
@@ -1102,12 +1230,19 @@ safeRun("HomeRulesMainScrip", function()
 		addLuxuryColorFrame(row, 3, 0.65, 5)
 		registerResponsiveFrame(row, 0.18)
 
+		local rStroke = Instance.new("UIStroke")
+		rStroke.Thickness = 1
+		rStroke.Transparency = 0.6
+		rStroke.Color = currentThemeColor
+		rStroke.Parent = row
+		table.insert(themeStrokes, rStroke)
+		attachGradient360(rStroke, 3.2)
+
 		local l = Instance.new("TextLabel")
 		l.Size = UDim2.new(1, -20, 1, 0)
 		l.Position = UDim2.new(0, 14, 0, 0)
 		l.RichText = true
-		l.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>◆</b></font>  <font color='rgb(240,250,245)'><b>" .. ruleText .. "</b></font>"
-		l.TextColor3 = Color3.fromRGB(240, 250, 245)
+		l.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>◆</b></font>  <font color='rgb(255,255,255)'><b>" .. ruleText .. "</b></font>"
 		l.Font = Enum.Font.GothamBold
 		l.TextSize = 11
 		l.BackgroundTransparency = 1
@@ -1115,6 +1250,11 @@ safeRun("HomeRulesMainScrip", function()
 		l.Active = false
 		l.ZIndex = 16
 		l.Parent = row
+		applyReadableTextStyle(l)
+		attachGradient360(l, 3.6)
+		registerThemeText(l, function(_, hex)
+			return "<font color='rgb(" .. hex .. ")'><b>◆</b></font>  <font color='rgb(255,255,255)'><b>" .. ruleText .. "</b></font>"
+		end)
 	end
 
 	local sB = Instance.new("TextBox")
@@ -1127,10 +1267,18 @@ safeRun("HomeRulesMainScrip", function()
 	sB.Font = Enum.Font.GothamMedium
 	sB.TextSize = 11
 	sB.TextColor3 = Color3.fromRGB(255, 255, 255)
-	sB.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	sB.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	sB.ZIndex = 16
 	sB.Parent = mP
 	Instance.new("UICorner", sB).CornerRadius = UDim.new(0, 6)
+
+	local sbStroke = Instance.new("UIStroke")
+	sbStroke.Thickness = 1
+	sbStroke.Transparency = 0.55
+	sbStroke.Color = currentThemeColor
+	sbStroke.Parent = sB
+	table.insert(themeStrokes, sbStroke)
+	attachGradient360(sbStroke, 3.0)
 
 	local sBts = {}
 	local function aBt(t, u)
@@ -1163,7 +1311,7 @@ safeRun("HomeRulesMainScrip", function()
 end)
 
 -- ====================================================================
--- MUSIC TAB
+-- 4. MUSIC TAB
 -- ====================================================================
 safeRun("MusicTab", function()
 	local musicSound = Instance.new("Sound")
@@ -1206,6 +1354,14 @@ safeRun("MusicTab", function()
 	addLuxuryColorFrame(nowPlayingCard, 3, 0.72, 5)
 	registerResponsiveFrame(nowPlayingCard, 0.18)
 
+	local npStroke = Instance.new("UIStroke")
+	npStroke.Thickness = 1
+	npStroke.Transparency = 0.6
+	npStroke.Color = currentThemeColor
+	npStroke.Parent = nowPlayingCard
+	table.insert(themeStrokes, npStroke)
+	attachGradient360(npStroke, 3.2)
+
 	local nowPlayingLbl = Instance.new("TextLabel")
 	nowPlayingLbl.Size = UDim2.new(1, -20, 0, 20)
 	nowPlayingLbl.Position = UDim2.new(0, 14, 0, 5)
@@ -1219,13 +1375,18 @@ safeRun("MusicTab", function()
 	nowPlayingLbl.Active = false
 	nowPlayingLbl.ZIndex = 16
 	nowPlayingLbl.Parent = nowPlayingCard
+	applyReadableTextStyle(nowPlayingLbl)
+	attachGradient360(nowPlayingLbl, 3.5)
+	registerThemeText(nowPlayingLbl, function(col)
+		nowPlayingLbl.TextColor3 = col
+		return "NOW PLAYING: " .. currentPlayingTitle
+	end)
 
 	local musicTimeLbl = Instance.new("TextLabel")
 	musicTimeLbl.Size = UDim2.new(1, -20, 0, 20)
 	musicTimeLbl.Position = UDim2.new(0, 14, 0, 27)
 	musicTimeLbl.BackgroundTransparency = 1
 	musicTimeLbl.Text = "TIME: 00:00 / 00:00  |  Q: 0  |  STATUS: STOPPED"
-	musicTimeLbl.TextColor3 = Color3.fromRGB(220, 242, 232)
 	musicTimeLbl.Font = Enum.Font.GothamMedium
 	musicTimeLbl.TextSize = 9
 	musicTimeLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1233,6 +1394,7 @@ safeRun("MusicTab", function()
 	musicTimeLbl.Active = false
 	musicTimeLbl.ZIndex = 16
 	musicTimeLbl.Parent = nowPlayingCard
+	applyReadableTextStyle(musicTimeLbl)
 
 	local function getMusicStatusText()
 		if musicPaused then return "PAUSED"
@@ -1326,11 +1488,11 @@ safeRun("MusicTab", function()
 		if musicSound.IsPlaying then
 			musicPaused = true
 			pcall(function() musicSound:Pause() end)
-			lbl.Text = "<font color='rgb(245,255,250)'><b>Pause / Resume Music (PAUSED)</b></font>"
+			lbl.Text = "<font color='rgb(255,255,255)'><b>Pause / Resume Music (PAUSED)</b></font>"
 		elseif musicPaused then
 			musicPaused = false
 			pcall(function() musicSound:Resume() end)
-			lbl.Text = "<font color='rgb(245,255,250)'><b>Pause / Resume Music (PLAYING)</b></font>"
+			lbl.Text = "<font color='rgb(255,255,255)'><b>Pause / Resume Music (PLAYING)</b></font>"
 		end
 		refreshMusicTimeAndStatus()
 	end)
@@ -1345,7 +1507,7 @@ safeRun("MusicTab", function()
 
 	sBt(muP, "24H Random Music: OFF", function(_, lbl)
 		random24hEnabled = not random24hEnabled
-		lbl.Text = "<font color='rgb(245,255,250)'><b>24H Random Music: " .. (random24hEnabled and "ON" or "OFF") .. "</b></font>"
+		lbl.Text = "<font color='rgb(255,255,255)'><b>24H Random Music: " .. (random24hEnabled and "ON" or "OFF") .. "</b></font>"
 		if random24hEnabled and not musicSound.IsPlaying and not musicPaused then
 			playByIndex(pickRandomIndex())
 		end
@@ -1370,10 +1532,18 @@ safeRun("MusicTab", function()
 	customSoundBox.Font = Enum.Font.GothamMedium
 	customSoundBox.TextSize = 10
 	customSoundBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-	customSoundBox.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	customSoundBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	customSoundBox.ZIndex = 16
 	customSoundBox.Parent = muP
 	Instance.new("UICorner", customSoundBox).CornerRadius = UDim.new(0, 6)
+
+	local csStroke = Instance.new("UIStroke")
+	csStroke.Thickness = 1
+	csStroke.Transparency = 0.55
+	csStroke.Color = currentThemeColor
+	csStroke.Parent = customSoundBox
+	table.insert(themeStrokes, csStroke)
+	attachGradient360(csStroke, 3.0)
 
 	sBt(muP, "Setel Sound ID Bebas", function()
 		local norm = normalizeAssetId(customSoundBox.Text)
@@ -1392,7 +1562,7 @@ safeRun("MusicTab", function()
 end)
 
 -- ====================================================================
--- PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES
+-- 5..12. PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES
 -- ====================================================================
 safeRun("CompleteFeatureTabs", function()
 	-- PLAYER
@@ -1431,10 +1601,10 @@ safeRun("CompleteFeatureTabs", function()
 	end)
 	cSl(pP, "WalkSpeed", 16, 120, 16, function(v) _WS = v; applyMovement() end)
 	cSl(pP, "JumpPower", 50, 200, 50, function(v) _JP = v; applyMovement() end)
-	sBt(pP, "Noclip: OFF", function(_, lbl) Nc = not Nc; lbl.Text = "<font color='rgb(245,255,250)'><b>Noclip: " .. (Nc and "ON" or "OFF") .. "</b></font>" end)
-	sBt(pP, "Anti-Fling: OFF", function(_, lbl) aFling = not aFling; lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-Fling: " .. (aFling and "ON" or "OFF") .. "</b></font>" end)
-	sBt(pP, "Infinite Jump: OFF", function(_, lbl) infJumpActive = not infJumpActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>" end)
-	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl) bhopActive = not bhopActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Noclip: OFF", function(_, lbl) Nc = not Nc; lbl.Text = "<font color='rgb(255,255,255)'><b>Noclip: " .. (Nc and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Anti-Fling: OFF", function(_, lbl) aFling = not aFling; lbl.Text = "<font color='rgb(255,255,255)'><b>Anti-Fling: " .. (aFling and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Infinite Jump: OFF", function(_, lbl) infJumpActive = not infJumpActive; lbl.Text = "<font color='rgb(255,255,255)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl) bhopActive = not bhopActive; lbl.Text = "<font color='rgb(255,255,255)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>" end)
 
 	-- LIGHTING
 	local timeConnection = nil
@@ -1457,7 +1627,7 @@ safeRun("CompleteFeatureTabs", function()
 		ShowNotif("Lighting", "Fullbright Activated!")
 	end)
 
-	-- CINEMATIC (8 MODE + SPEED + PLAY/STOP)
+	-- CINEMATIC
 	local cinActive, cinConn, cinSpeed, cinMode = false, nil, 1, "Orbit"
 	local function stopCinematic()
 		cinActive = false
@@ -1518,7 +1688,7 @@ safeRun("CompleteFeatureTabs", function()
 	sBt(cP, "PLAY CINEMATIC", playCinematic)
 	sBt(cP, "STOP CINEMATIC", stopCinematic)
 
-	-- VISUAL (5 MODE + RESET)
+	-- VISUAL
 	local function resetVisuals()
 		for _, child in pairs(Ltg:GetChildren()) do
 			if string.find(child.Name, "RLX_") then pcall(function() child:Destroy() end) end
@@ -1605,7 +1775,7 @@ safeRun("CompleteFeatureTabs", function()
 		elseif styleName == "LightningFlash" then
 			lightningFlashEnabled = not lightningFlashEnabled
 			if not lightningFlashEnabled then flashOverlay.BackgroundTransparency = 1 end
-			ShowNotif("Particles", "Kilat Flash " .. (lightningFlashEnabled and "ON" or "OFF")); return
+			ShowNotif("Particles", "Kilat / Petir Flash " .. (lightningFlashEnabled and "ON" or "OFF")); return
 		end
 		setFallMode("Snow")
 		local root = L.Character and (L.Character:FindFirstChild("HumanoidRootPart") or L.Character:FindFirstChildWhichIsA("BasePart"))
@@ -1621,7 +1791,7 @@ safeRun("CompleteFeatureTabs", function()
 	end
 	sBt(ptP, "Particle: Smooth Snow", function() applyParticleStyle("SnowOnly") end)
 	sBt(ptP, "Particle: Rain Drift (Hujan)", function() applyParticleStyle("RainDrift") end)
-	sBt(ptP, "Particle: Kilat / Lightning Flash", function() applyParticleStyle("LightningFlash") end)
+	sBt(ptP, "Particle: Kilat / Petir Flash", function() applyParticleStyle("LightningFlash") end)
 	sBt(ptP, "Particle: Aura Ring + Snow", function() applyParticleStyle("Aura Ring") end)
 	sBt(ptP, "Particle: Sparkle Dust + Snow", function() applyParticleStyle("Sparkle Dust") end)
 	sBt(ptP, "Particle: Firefly Drift + Snow", function() applyParticleStyle("Firefly Drift") end)
@@ -1637,7 +1807,7 @@ safeRun("CompleteFeatureTabs", function()
 	customParticleInput.Font = Enum.Font.GothamMedium
 	customParticleInput.TextSize = 10
 	customParticleInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-	customParticleInput.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	customParticleInput.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	customParticleInput.ZIndex = 16
 	customParticleInput.Parent = ptP
 	Instance.new("UICorner", customParticleInput).CornerRadius = UDim.new(0, 6)
@@ -1661,6 +1831,14 @@ safeRun("CompleteFeatureTabs", function()
 	addLuxuryColorFrame(autoPrevCard, 3, 0.75, 5)
 	registerResponsiveFrame(autoPrevCard, 0.18)
 
+	local apStroke = Instance.new("UIStroke")
+	apStroke.Thickness = 1
+	apStroke.Transparency = 0.6
+	apStroke.Color = currentThemeColor
+	apStroke.Parent = autoPrevCard
+	table.insert(themeStrokes, apStroke)
+	attachGradient360(apStroke, 3.2)
+
 	local autoPrevThumb = Instance.new("ImageLabel")
 	autoPrevThumb.Size = UDim2.new(0, 104, 0, 64)
 	autoPrevThumb.Position = UDim2.new(0, 14, 0.5, -32)
@@ -1679,7 +1857,7 @@ safeRun("CompleteFeatureTabs", function()
 	autoPrevIdLbl.Position = UDim2.new(0, 126, 0, 14)
 	autoPrevIdLbl.BackgroundTransparency = 1
 	autoPrevIdLbl.Text = "ID: " .. currentBgImage
-	autoPrevIdLbl.TextColor3 = Color3.fromRGB(235, 250, 242)
+	autoPrevIdLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	autoPrevIdLbl.Font = Enum.Font.GothamBold
 	autoPrevIdLbl.TextSize = 10
 	autoPrevIdLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1687,6 +1865,7 @@ safeRun("CompleteFeatureTabs", function()
 	autoPrevIdLbl.Active = false
 	autoPrevIdLbl.ZIndex = 16
 	autoPrevIdLbl.Parent = autoPrevCard
+	applyReadableTextStyle(autoPrevIdLbl)
 
 	local autoPrevStatusLbl = Instance.new("TextLabel")
 	autoPrevStatusLbl.Size = UDim2.new(1, -132, 0, 18)
@@ -1701,6 +1880,8 @@ safeRun("CompleteFeatureTabs", function()
 	autoPrevStatusLbl.Active = false
 	autoPrevStatusLbl.ZIndex = 16
 	autoPrevStatusLbl.Parent = autoPrevCard
+	applyReadableTextStyle(autoPrevStatusLbl)
+	registerThemeText(autoPrevStatusLbl, nil)
 
 	local previewToken = 0
 	local function applyPreviewAsset(normId, applyToMainBg, notifyLabel)
@@ -1746,6 +1927,14 @@ safeRun("CompleteFeatureTabs", function()
 		sBt(uiImgP, bgItem.name, function() applyPreviewAsset(bgItem.id, true, bgItem.name) end)
 	end
 
+	sBt(uiImgP, "Toggle Tab Image Motif: ON", function(_, lbl)
+		useTabImageBg = not useTabImageBg
+		for _, item in ipairs(styledTabImgLabels) do
+			if item.art then item.art.Visible = useTabImageBg end
+		end
+		lbl.Text = "<font color='rgb(255,255,255)'><b>Toggle Tab Image Motif: " .. (useTabImageBg and "ON" or "OFF") .. "</b></font>"
+	end)
+
 	local customBgInput = Instance.new("TextBox")
 	customBgInput.LayoutOrder = 99
 	customBgInput.Size = UDim2.new(0.95, 0, 0, 34)
@@ -1756,7 +1945,7 @@ safeRun("CompleteFeatureTabs", function()
 	customBgInput.Font = Enum.Font.GothamMedium
 	customBgInput.TextSize = 10
 	customBgInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-	customBgInput.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	customBgInput.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	customBgInput.ZIndex = 16
 	customBgInput.Parent = uiImgP
 	Instance.new("UICorner", customBgInput).CornerRadius = UDim.new(0, 6)
@@ -1788,18 +1977,18 @@ safeRun("CompleteFeatureTabs", function()
 		else
 			antiAfkConn:Disconnect(); antiAfkConn = nil
 		end
-		lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-AFK: " .. (antiAfkConn and "ON" or "OFF") .. "</b></font>"
+		lbl.Text = "<font color='rgb(255,255,255)'><b>Anti-AFK: " .. (antiAfkConn and "ON" or "OFF") .. "</b></font>"
 	end)
 	sBt(sToolsP, "Rejoin Server", function()
 		if #P:GetPlayers() <= 1 then TS_Svc:Teleport(game.PlaceId, L)
 		else TS_Svc:TeleportToPlaceInstance(game.PlaceId, game.JobId, L) end
 	end)
 	sBt(sToolsP, "Snow Particles: ON", function(_, lbl)
-		if uiFallEnabled then setFallMode("None"); lbl.Text = "<font color='rgb(245,255,250)'><b>Snow Particles: OFF</b></font>"
-		else setFallMode("Snow"); lbl.Text = "<font color='rgb(245,255,250)'><b>Snow Particles: ON</b></font>" end
+		if uiFallEnabled then setFallMode("None"); lbl.Text = "<font color='rgb(255,255,255)'><b>Snow Particles: OFF</b></font>"
+		else setFallMode("Snow"); lbl.Text = "<font color='rgb(255,255,255)'><b>Snow Particles: ON</b></font>" end
 	end)
 
-	-- THEMES (8 PRESET)
+	-- THEMES
 	local THEME_PRESETS = {
 		{ name = "Emerald Luxury", main = Color3.fromRGB(0, 230, 118), active = Color3.fromRGB(16, 78, 48), hover = Color3.fromRGB(18, 62, 40) },
 		{ name = "Gold Executive", main = Color3.fromRGB(228, 185, 65), active = Color3.fromRGB(66, 52, 16), hover = Color3.fromRGB(54, 42, 14) },
@@ -1816,17 +2005,8 @@ safeRun("CompleteFeatureTabs", function()
 			currentAccentGreen = tp.main
 			currentTabActiveBg = tp.active
 			currentButtonHoverBg = tp.hover
-			for _, st in ipairs(themeStrokes) do
-				if st and st.Parent then st.Color = currentThemeColor end
-			end
-			for _, fr in ipairs(accentColorFrames) do
-				if fr and fr.Parent then fr.BackgroundColor3 = currentAccentGreen end
-			end
-			local rgbStr = toRgbStr(currentThemeColor)
-			tgLbl.Text = "<b><font color='rgb(" .. rgbStr .. ")'>RLX</font> HUB</b>"
-			TB.Text = "<font color='rgb(" .. rgbStr .. ")'><b>RLX HUB</b></font>  <font color='rgb(195,220,208)'>|  <i>EXECUTIVE EDITION</i></font>"
-			refreshAllGradients()
-			updateStatsLabel()
+
+			refreshAllThemeColors()
 			refreshTabVisuals()
 			ShowNotif("Themes", tp.name)
 		end)
@@ -1834,7 +2014,7 @@ safeRun("CompleteFeatureTabs", function()
 end)
 
 -- ====================================================================
--- REGISTER ALL 12 TABS IN ORDER
+-- URUTAN PASTI SEMUA 12 TAB
 -- ====================================================================
 safeRun("TabsInit", function()
 	cTb("HOME", "Home")
@@ -1851,4 +2031,5 @@ safeRun("TabsInit", function()
 	cTb("THEMES", "Themes")
 
 	selectTab("Home")
+	refreshAllThemeColors()
 end)

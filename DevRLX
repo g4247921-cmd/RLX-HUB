@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - CENTERED TAB TEXT, FULL THEME TEXT SYNC & 360 GRADIENT TWEEN
+-- RLX HUB - CENTERED TABS, LEAF (5057182105) & LOVE (86448734575922) PARTICLES, SMOOTH LIVE PREVIEW
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -55,6 +55,8 @@ local bgImageTransparencyPct = 15
 local defaultFrameTransparency = frameTransparencyPct / 100
 
 local TAB_IMAGE_ASSET = "rbxassetid://78961022149265"
+local LEAF_PARTICLE_ASSET = "rbxassetid://5057182105"
+local LOVE_PARTICLE_ASSET = "rbxassetid://86448734575922"
 local useTabImageBg = true
 
 local USER_BG_PRESETS = {
@@ -411,7 +413,7 @@ local function ShowNotif(title, message)
 end
 
 -- ====================================================================
--- MAIN HUB FRAME + LIVE BG + SNOW/RAIN
+-- MAIN HUB FRAME + LIVE BG + SNOW / RAIN / LEAF / LOVE PARTICLES
 -- ====================================================================
 local M = Instance.new("Frame")
 M.Name = "MainHubFrame"
@@ -457,22 +459,74 @@ SnowHolder.ZIndex = 12
 SnowHolder.Parent = M
 
 local snowFlakes = {}
+local function clearFlakeIcons(entry)
+	if entry.icon then
+		pcall(function() entry.icon:Destroy() end)
+		entry.icon = nil
+	end
+end
+
 local function applyFallFlakeStyle(f)
+	clearFlakeIcons(f)
 	if uiFallMode == "Rain" then
-		f.ui.Size = UDim2.new(0, 2, 0, math.random(9, 15))
-		f.ui.BackgroundColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(155, 225, 255))
 		f.ui.BackgroundTransparency = 0.35
+		f.ui.BackgroundColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(155, 225, 255))
+		f.ui.Size = UDim2.new(0, 2, 0, math.random(9, 15))
+		Instance.new("UICorner", f.ui).CornerRadius = UDim.new(1, 0)
 		f.speedY = math.random(220, 340)
 		f.windSpeed = -26
 		f.swayAmp = 0
+		f.spinSpeed = 0
+	elseif uiFallMode == "Leaf" then
+		local sz = math.clamp(math.floor(11 + f.depth * 9), 11, 20)
+		f.ui.Size = UDim2.new(0, sz, 0, sz)
+		f.ui.BackgroundTransparency = 1
+		local img = Instance.new("ImageLabel")
+		img.Name = "LeafSprite"
+		img.Size = UDim2.new(1, 0, 1, 0)
+		img.BackgroundTransparency = 1
+		img.Image = LEAF_PARTICLE_ASSET
+		img.ImageColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(255, 255, 255))
+		img.ImageTransparency = math.clamp(0.42 - (f.depth * 0.25), 0.12, 0.42)
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Active = false
+		img.ZIndex = 12
+		img.Parent = f.ui
+		f.icon = img
+		f.speedY = (20 + f.depth * 26) * (math.random(85, 115) / 100)
+		f.windSpeed = math.random(4, 16) * f.depth
+		f.swayAmp = (12 + f.depth * 16)
+		f.spinSpeed = math.random(-95, 95)
+	elseif uiFallMode == "Love" then
+		local sz = math.clamp(math.floor(11 + f.depth * 9), 11, 20)
+		f.ui.Size = UDim2.new(0, sz, 0, sz)
+		f.ui.BackgroundTransparency = 1
+		local img = Instance.new("ImageLabel")
+		img.Name = "LoveSprite"
+		img.Size = UDim2.new(1, 0, 1, 0)
+		img.BackgroundTransparency = 1
+		img.Image = LOVE_PARTICLE_ASSET
+		img.ImageColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(255, 255, 255))
+		img.ImageTransparency = math.clamp(0.40 - (f.depth * 0.25), 0.10, 0.40)
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Active = false
+		img.ZIndex = 12
+		img.Parent = f.ui
+		f.icon = img
+		f.speedY = (18 + f.depth * 24) * (math.random(85, 115) / 100)
+		f.windSpeed = math.random(-10, 10) * f.depth
+		f.swayAmp = (10 + f.depth * 14)
+		f.spinSpeed = math.random(-45, 45)
 	else
 		local sz = math.clamp(math.floor(3 + f.depth * 5), 3, 8)
 		f.ui.Size = UDim2.new(0, sz, 0, sz)
 		f.ui.BackgroundColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(240, 255, 248))
 		f.ui.BackgroundTransparency = math.clamp(0.75 - (f.depth * 0.45), 0.25, 0.72)
+		Instance.new("UICorner", f.ui).CornerRadius = UDim.new(1, 0)
 		f.speedY = (14 + f.depth * 28) * (math.random(85, 115) / 100)
 		f.windSpeed = math.random(-9, 9) * f.depth
 		f.swayAmp = (6 + f.depth * 14)
+		f.spinSpeed = 0
 	end
 end
 
@@ -486,16 +540,17 @@ local function createSnowSystem(count)
 		flake.Active = false
 		flake.ZIndex = 12
 		flake.Parent = SnowHolder
-		Instance.new("UICorner", flake).CornerRadius = UDim.new(1, 0)
 
 		local entry = {
 			ui = flake,
+			icon = nil,
 			depth = depth,
 			isAccent = (i % 4 == 0),
 			speedY = 25,
 			windSpeed = 0,
 			swayAmp = 8,
 			swayFreq = math.random(110, 210) / 100,
+			spinSpeed = 0,
 			phase = math.random() * math.pi * 2,
 			anchorX = flake.Position.X.Scale
 		}
@@ -503,7 +558,7 @@ local function createSnowSystem(count)
 		table.insert(snowFlakes, entry)
 	end
 end
-createSnowSystem(32)
+createSnowSystem(28)
 
 local function setFallMode(modeName)
 	if modeName == "None" then
@@ -537,14 +592,18 @@ R.RenderStepped:Connect(function(dt)
 			f.anchorX = 0.98
 		end
 
-		if nextY > hubH + 14 then
-			nextY = -math.random(12, 35)
+		if nextY > hubH + 18 then
+			nextY = -math.random(14, 38)
 			f.anchorX = math.random(4, 96) / 100
 			f.phase = math.random() * math.pi * 2
 		end
 
 		local swayOffsetX = (f.swayAmp > 0) and (math.sin((now * f.swayFreq) + f.phase) * f.swayAmp) or 0
 		f.ui.Position = UDim2.new(f.anchorX, swayOffsetX, 0, nextY)
+
+		if f.icon and f.spinSpeed ~= 0 then
+			f.icon.Rotation = (f.icon.Rotation + (f.spinSpeed * dt)) % 360
+		end
 	end
 end)
 
@@ -568,14 +627,15 @@ addLuxuryColorFrame(Tg, 3, 0.65, 5)
 attachFullTabArtwork(Tg, 0.45)
 
 local tgLbl = Instance.new("TextLabel")
-tgLbl.Size = UDim2.new(1, -16, 1, 0)
-tgLbl.Position = UDim2.new(0, 8, 0, 0)
+tgLbl.Size = UDim2.new(1, 0, 1, 0)
+tgLbl.Position = UDim2.new(0, 0, 0, 0)
 tgLbl.BackgroundTransparency = 1
 tgLbl.RichText = true
 tgLbl.Text = "<b><font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>RLX</font> HUB</b>"
 tgLbl.Font = Enum.Font.GothamBold
 tgLbl.TextSize = 12
 tgLbl.TextXAlignment = Enum.TextXAlignment.Center
+tgLbl.TextYAlignment = Enum.TextYAlignment.Center
 tgLbl.Active = false
 tgLbl.ZIndex = 28
 tgLbl.Parent = Tg
@@ -750,7 +810,7 @@ CB.MouseButton1Click:Connect(function()
 end)
 
 -- ====================================================================
--- SIDEBAR & TAB LIST TERATUR (1..12) + TEKS DI TENGAH TAB BUTTON IMG
+-- SIDEBAR & TAB LIST TERATUR (1..12) + TEKS SIMETRIS DI TENGAH
 -- ====================================================================
 local Sb = Instance.new("ScrollingFrame")
 Sb.Name = "Sidebar"
@@ -880,10 +940,9 @@ local function cTb(t, n)
 
 	local _, scrim = attachFullTabArtwork(b, 0.32)
 
-	-- Teks di tengah area tab button image
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -18, 1, 0)
-	lbl.Position = UDim2.new(0, 9, 0, 0)
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.Position = UDim2.new(0, 0, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(245,252,248)'><b>" .. t .. "</b></font>"
@@ -937,7 +996,7 @@ local sToolsP = cPg("ServerTools")
 local thP = cPg("Themes")
 
 local btnOrderMap = {}
-local function sBt(parent, text, callback)
+local function sBt(parent, text, callback, centerText)
 	local key = tostring(parent)
 	btnOrderMap[key] = (btnOrderMap[key] or 0) + 1
 
@@ -966,14 +1025,15 @@ local function sBt(parent, text, callback)
 	attachGradient360(stroke, 3.2)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -20, 1, 0)
-	lbl.Position = UDim2.new(0, 14, 0, 0)
+	lbl.Size = centerText and UDim2.new(1, 0, 1, 0) or UDim2.new(1, -20, 1, 0)
+	lbl.Position = centerText and UDim2.new(0, 0, 0, 0) or UDim2.new(0, 14, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(255,255,255)'><b>" .. text .. "</b></font>"
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 11
-	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextXAlignment = centerText and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+	lbl.TextYAlignment = Enum.TextYAlignment.Center
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.Active = false
 	lbl.ZIndex = 19
@@ -1738,7 +1798,7 @@ safeRun("CompleteFeatureTabs", function()
 	end)
 	sBt(vP, "Reset Visual (Semula)", resetVisuals)
 
-	-- PARTICLES
+	-- PARTICLES (SNOW, RAIN, KILAT / PETIR, DAUN 5057182105, LOVE 86448734575922, AURA, SPARKLE, FIREFLY, CUSTOM ID, ALL OFF)
 	local activeParticleStyle, charEmitter = "SnowOnly", nil
 	local flashOverlay = Instance.new("Frame", M)
 	flashOverlay.Name = "LightningFlashOverlay"
@@ -1763,34 +1823,68 @@ safeRun("CompleteFeatureTabs", function()
 	local function clearCharEmitter()
 		if charEmitter then pcall(function() charEmitter:Destroy() end); charEmitter = nil end
 	end
-	local function applyParticleStyle(styleName)
-		activeParticleStyle = styleName
-		clearCharEmitter()
-		if styleName == "None" then
-			lightningFlashEnabled = false; flashOverlay.BackgroundTransparency = 1; setFallMode("None"); return
-		elseif styleName == "SnowOnly" then
-			setFallMode("Snow"); return
-		elseif styleName == "RainDrift" then
-			setFallMode("Rain"); return
-		elseif styleName == "LightningFlash" then
-			lightningFlashEnabled = not lightningFlashEnabled
-			if not lightningFlashEnabled then flashOverlay.BackgroundTransparency = 1 end
-			ShowNotif("Particles", "Kilat / Petir Flash " .. (lightningFlashEnabled and "ON" or "OFF")); return
-		end
-		setFallMode("Snow")
+
+	local function attachCharacterEmitter(textureId, isLove)
 		local root = L.Character and (L.Character:FindFirstChild("HumanoidRootPart") or L.Character:FindFirstChildWhichIsA("BasePart"))
 		if not root then return end
 		local pe = Instance.new("ParticleEmitter", root)
 		pe.Name = "RLX_CharParticle"
-		if currentParticleTextureId ~= "" then pe.Texture = currentParticleTextureId end
-		pe.Color = ColorSequence.new(currentThemeColor, Color3.new(1, 1, 1))
-		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
-		pe.Lifetime = NumberRange.new(0.8, 1.6); pe.Rate = 24; pe.Speed = NumberRange.new(1.5, 4); pe.SpreadAngle = Vector2.new(360, 360)
+		if textureId and textureId ~= "" then
+			pe.Texture = textureId
+		end
+		pe.Color = isLove and ColorSequence.new(Color3.fromRGB(255, 110, 165), currentThemeColor) or ColorSequence.new(currentThemeColor, Color3.new(1, 1, 1))
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0) })
+		pe.Lifetime = NumberRange.new(1.1, 2.0)
+		pe.Rate = 18
+		pe.Speed = NumberRange.new(1.2, 3.2)
+		pe.RotSpeed = NumberRange.new(-70, 70)
+		pe.SpreadAngle = Vector2.new(360, 360)
 		charEmitter = pe
+	end
+
+	local function applyParticleStyle(styleName)
+		activeParticleStyle = styleName
+		clearCharEmitter()
+		if styleName == "None" then
+			lightningFlashEnabled = false
+			flashOverlay.BackgroundTransparency = 1
+			setFallMode("None")
+			ShowNotif("Particles", "All Particles OFF")
+			return
+		elseif styleName == "SnowOnly" then
+			setFallMode("Snow")
+			ShowNotif("Particles", "Smooth Snow Active")
+			return
+		elseif styleName == "RainDrift" then
+			setFallMode("Rain")
+			ShowNotif("Particles", "Rain Drift Active")
+			return
+		elseif styleName == "LeafDrift" then
+			setFallMode("Leaf")
+			attachCharacterEmitter(LEAF_PARTICLE_ASSET, false)
+			ShowNotif("Particles", "Daun Particle Active (5057182105)")
+			return
+		elseif styleName == "LoveDrift" then
+			setFallMode("Love")
+			attachCharacterEmitter(LOVE_PARTICLE_ASSET, true)
+			ShowNotif("Particles", "Love Particle Active (86448734575922)")
+			return
+		elseif styleName == "LightningFlash" then
+			lightningFlashEnabled = not lightningFlashEnabled
+			if not lightningFlashEnabled then flashOverlay.BackgroundTransparency = 1 end
+			ShowNotif("Particles", "Kilat / Petir Flash " .. (lightningFlashEnabled and "ON" or "OFF"))
+			return
+		end
+
+		setFallMode("Snow")
+		attachCharacterEmitter(currentParticleTextureId, false)
 		ShowNotif("Particles", "Style: " .. styleName)
 	end
+
 	sBt(ptP, "Particle: Smooth Snow", function() applyParticleStyle("SnowOnly") end)
 	sBt(ptP, "Particle: Rain Drift (Hujan)", function() applyParticleStyle("RainDrift") end)
+	sBt(ptP, "Particle: Daun (5057182105)", function() applyParticleStyle("LeafDrift") end)
+	sBt(ptP, "Particle: Love (86448734575922)", function() applyParticleStyle("LoveDrift") end)
 	sBt(ptP, "Particle: Kilat / Petir Flash", function() applyParticleStyle("LightningFlash") end)
 	sBt(ptP, "Particle: Aura Ring + Snow", function() applyParticleStyle("Aura Ring") end)
 	sBt(ptP, "Particle: Sparkle Dust + Snow", function() applyParticleStyle("Sparkle Dust") end)
@@ -1819,7 +1913,7 @@ safeRun("CompleteFeatureTabs", function()
 		applyParticleStyle("Custom ID")
 	end)
 
-	-- BG & BTN IMG
+	-- BG & BTN IMG + SMOOTH LIVE PREVIEW
 	local autoPrevCard = Instance.new("Frame")
 	autoPrevCard.LayoutOrder = 0
 	autoPrevCard.Size = UDim2.new(0.95, 0, 0, 84)
@@ -1871,7 +1965,7 @@ safeRun("CompleteFeatureTabs", function()
 	autoPrevStatusLbl.Size = UDim2.new(1, -132, 0, 18)
 	autoPrevStatusLbl.Position = UDim2.new(0, 126, 0, 38)
 	autoPrevStatusLbl.BackgroundTransparency = 1
-	autoPrevStatusLbl.Text = "STATUS: Checking..."
+	autoPrevStatusLbl.Text = "LIVE PREVIEW: Ready"
 	autoPrevStatusLbl.TextColor3 = currentThemeColor
 	autoPrevStatusLbl.Font = Enum.Font.GothamBold
 	autoPrevStatusLbl.TextSize = 9
@@ -1891,28 +1985,46 @@ safeRun("CompleteFeatureTabs", function()
 			autoPrevThumb.Image = ""
 			autoPrevThumb.ImageTransparency = 1
 			autoPrevIdLbl.Text = "ID: None"
-			autoPrevStatusLbl.Text = "STATUS: Kosong"
-			if applyToMainBg then currentBgImage = ""; BgImg.Image = ""; BgImg.ImageTransparency = 1 end
+			autoPrevStatusLbl.Text = "LIVE PREVIEW: Kosong"
+			if applyToMainBg then
+				currentBgImage = ""
+				BgImg.Image = ""
+				BgImg.ImageTransparency = 1
+			end
 			if notifyLabel then ShowNotif("Preview", notifyLabel) end
 			return
 		end
+
 		autoPrevIdLbl.Text = "ID: " .. normId
-		autoPrevStatusLbl.Text = "STATUS: Loading..."
+		autoPrevStatusLbl.Text = "LIVE PREVIEW: Syncing..."
 		autoPrevThumb.Image = normId
 		autoPrevThumb.ImageTransparency = 0
-		if applyToMainBg then currentBgImage = normId; BgImg.Image = normId; BgImg.ImageTransparency = bgImageTransparencyPct / 100 end
+
+		if applyToMainBg then
+			currentBgImage = normId
+			BgImg.Image = normId
+			BgImg.ImageTransparency = bgImageTransparencyPct / 100
+		end
+
 		task.spawn(function()
-			pcall(function() CP:PreloadAsync({ autoPrevThumb }) end)
-			task.wait(0.25)
-			if myToken ~= previewToken then return end
-			if autoPrevThumb.IsLoaded then
-				autoPrevStatusLbl.Text = "STATUS: Loaded OK"
-				autoPrevStatusLbl.TextColor3 = Color3.fromRGB(110, 255, 175)
-			else
-				autoPrevStatusLbl.Text = "STATUS: Belum/Gagal load (Cek ID/Decal)"
+			pcall(function()
+				CP:PreloadAsync({ autoPrevThumb, BgImg })
+			end)
+			for _ = 1, 8 do
+				task.wait(0.12)
+				if myToken ~= previewToken then return end
+				if autoPrevThumb.IsLoaded then
+					autoPrevStatusLbl.Text = "LIVE PREVIEW: Smooth Ready"
+					autoPrevStatusLbl.TextColor3 = Color3.fromRGB(110, 255, 175)
+					return
+				end
+			end
+			if myToken == previewToken then
+				autoPrevStatusLbl.Text = "LIVE PREVIEW: Cek ID / Asset"
 				autoPrevStatusLbl.TextColor3 = Color3.fromRGB(255, 195, 95)
 			end
 		end)
+
 		if notifyLabel then ShowNotif("Preview", notifyLabel) end
 	end
 	applyPreviewAsset(currentBgImage, true, nil)
@@ -1940,7 +2052,7 @@ safeRun("CompleteFeatureTabs", function()
 	customBgInput.Size = UDim2.new(0.95, 0, 0, 34)
 	customBgInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 	customBgInput.BackgroundTransparency = 0.18
-	customBgInput.PlaceholderText = "Ketik atau paste Asset ID gambar..."
+	customBgInput.PlaceholderText = "Ketik atau paste Asset ID gambar (Live Preview)..."
 	customBgInput.Text = ""
 	customBgInput.Font = Enum.Font.GothamMedium
 	customBgInput.TextSize = 10
@@ -1952,7 +2064,11 @@ safeRun("CompleteFeatureTabs", function()
 
 	customBgInput:GetPropertyChangedSignal("Text"):Connect(function()
 		local norm = normalizeAssetId(customBgInput.Text)
-		if norm ~= "" then applyPreviewAsset(norm, false, nil) end
+		if norm ~= "" then
+			applyPreviewAsset(norm, true, nil)
+		else
+			autoPrevStatusLbl.Text = "LIVE PREVIEW: Menunggu ID valid"
+		end
 	end)
 	sBt(uiImgP, "Terapkan ID ke Background", function()
 		local norm = normalizeAssetId(customBgInput.Text)

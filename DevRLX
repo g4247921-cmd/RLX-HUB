@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - CLEAN TABS, PROPORTIONAL ICONS & LIVE ASSET PREVIEW
+-- RLX HUB - FULL FEATURES, PROPORTIONAL TAB ICONS & HOME/MAINSCRIP/MUSIC
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -52,12 +52,12 @@ local frameTransparencyPct = 20
 local bgImageTransparencyPct = 15
 local defaultFrameTransparency = frameTransparencyPct / 100
 
-local ICON_ASSET_ID = "rbxassetid://78961022149265"
+local TAB_BTN_IMAGE = "rbxassetid://78961022149265"
 
 local USER_BG_PRESETS = {
-	{ name = "Live BG 1 • 71023565021240", id = "rbxassetid://71023565021240" },
-	{ name = "Live BG 2 • 112496571025380", id = "rbxassetid://112496571025380" },
-	{ name = "Live BG 3 • 114557874881878", id = "rbxassetid://114557874881878" },
+	{ name = "Live BG 1 • 114557874881878", id = "rbxassetid://114557874881878" },
+	{ name = "Live BG 2 • 71023565021240", id = "rbxassetid://71023565021240" },
+	{ name = "Live BG 3 • 112496571025380", id = "rbxassetid://112496571025380" },
 }
 
 local currentBgImage = USER_BG_PRESETS[1].id
@@ -85,6 +85,19 @@ local function normalizeAssetId(raw)
 	return digits and ("rbxassetid://" .. digits) or ""
 end
 
+local function formatTimeMMSS(sec)
+	if type(sec) ~= "number" or sec ~= sec or sec < 0 then
+		return "00:00"
+	end
+	local total = math.floor(sec)
+	local m = math.floor(total / 60)
+	local s = total % 60
+	return string.format("%02d:%02d", m, s)
+end
+
+-- ====================================================================
+-- DRAG HELPER (MOUSE + TOUCH)
+-- ====================================================================
 local function makeSmoothDraggable(dragHandle, targetFrame, onDragChanged)
 	local dragging = false
 	local dragStart = Vector2.zero
@@ -230,8 +243,8 @@ end
 local function addLuxuryColorFrame(parent, width, height, xOffset)
 	local frameAccent = Instance.new("Frame")
 	frameAccent.Name = "LuxuryColorFrame"
-	frameAccent.Size = UDim2.new(0, width or 3, height or 0.68, 0)
-	frameAccent.Position = UDim2.new(0, xOffset or 5, (1 - (height or 0.68)) * 0.5, 0)
+	frameAccent.Size = UDim2.new(0, width or 3, height or 0.7, 0)
+	frameAccent.Position = UDim2.new(0, xOffset or 5, (1 - (height or 0.7)) * 0.5, 0)
 	frameAccent.BackgroundColor3 = currentAccentGreen
 	frameAccent.BorderSizePixel = 0
 	frameAccent.Active = false
@@ -243,22 +256,30 @@ local function addLuxuryColorFrame(parent, width, height, xOffset)
 	return frameAccent
 end
 
--- Ikon kecil proporsional (ScaleType.Fit) agar tidak melebar/gepeng di tombol panjang
-local function attachSmallIcon(parentBtn, xPos, sizePx)
+-- Ikon badge pas dengan tinggi baris tab/tombol (24x24 di baris 32px)
+local function attachTabBadgeIcon(parentBtn, xPos, badgeSize)
+	local sz = badgeSize or 24
 	local ic = Instance.new("ImageLabel")
-	ic.Name = "SmallIcon"
-	local sz = sizePx or 14
+	ic.Name = "TabBadgeIcon"
 	ic.Size = UDim2.new(0, sz, 0, sz)
-	ic.Position = UDim2.new(0, xPos or 11, 0.5, -math.floor(sz / 2))
-	ic.BackgroundTransparency = 1
-	ic.Image = ICON_ASSET_ID
+	ic.Position = UDim2.new(0, xPos or 10, 0.5, -math.floor(sz / 2))
+	ic.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	ic.BackgroundTransparency = 0.25
+	ic.Image = TAB_BTN_IMAGE
 	ic.ImageColor3 = Color3.fromRGB(255, 255, 255)
 	ic.ImageTransparency = 0
 	ic.ScaleType = Enum.ScaleType.Fit
 	ic.Active = false
 	ic.ZIndex = (parentBtn.ZIndex or 15) + 2
 	ic.Parent = parentBtn
-	Instance.new("UICorner", ic).CornerRadius = UDim.new(0, 4)
+	Instance.new("UICorner", ic).CornerRadius = UDim.new(0, 6)
+
+	local icStroke = Instance.new("UIStroke")
+	icStroke.Thickness = 1
+	icStroke.Transparency = 0.35
+	icStroke.Color = currentThemeColor
+	icStroke.Parent = ic
+	table.insert(themeStrokes, icStroke)
 	return ic
 end
 
@@ -467,13 +488,13 @@ R.RenderStepped:Connect(function(dt)
 end)
 
 -- ====================================================================
--- TOP TOGGLE BUTTON (PROPORSIONAL, TIDAK MELEBAR)
+-- TOP TOGGLE & HEADER
 -- ====================================================================
 local Tg = Instance.new("TextButton")
 Tg.Name = "RLX_ToggleText"
 Tg.BackgroundColor3 = Color3.fromRGB(12, 26, 20)
 Tg.BackgroundTransparency = 0.15
-Tg.Size = UDim2.new(0, 134, 0, 32)
+Tg.Size = UDim2.new(0, 146, 0, 34)
 Tg.AnchorPoint = Vector2.new(0.5, 0)
 Tg.Position = UDim2.new(0.5, 0, 0, 8)
 Tg.Text = ""
@@ -483,11 +504,11 @@ Tg.ZIndex = 25
 Tg.Parent = SG
 Instance.new("UICorner", Tg).CornerRadius = UDim.new(0, 8)
 addLuxuryColorFrame(Tg, 3, 0.65, 5)
-attachSmallIcon(Tg, 12, 16)
+attachTabBadgeIcon(Tg, 11, 24)
 
 local tgLbl = Instance.new("TextLabel")
-tgLbl.Size = UDim2.new(1, -36, 1, 0)
-tgLbl.Position = UDim2.new(0, 32, 0, 0)
+tgLbl.Size = UDim2.new(1, -44, 1, 0)
+tgLbl.Position = UDim2.new(0, 40, 0, 0)
 tgLbl.BackgroundTransparency = 1
 tgLbl.RichText = true
 tgLbl.Text = "<b><font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'>RLX</font> HUB</b>"
@@ -654,11 +675,11 @@ CB.MouseButton1Click:Connect(function()
 end)
 
 -- ====================================================================
--- SIDEBAR & TAB BUTTONS (KLIK PASTI JALAN, PROPORSIONAL)
+-- SIDEBAR & TAB LIST (UKURAN PAS DENGAN TINGGI SATU TAB)
 -- ====================================================================
 local Sb = Instance.new("ScrollingFrame")
 Sb.Name = "Sidebar"
-Sb.Size = UDim2.new(0, 146, 1, -58)
+Sb.Size = UDim2.new(0, 152, 1, -58)
 Sb.Position = UDim2.new(0, 12, 0, 44)
 Sb.BackgroundColor3 = Color3.fromRGB(9, 18, 14)
 Sb.BackgroundTransparency = 0.25
@@ -686,8 +707,8 @@ sPd.PaddingBottom = UDim.new(0, 8)
 sPd.Parent = Sb
 
 local Ct = Instance.new("Frame")
-Ct.Size = UDim2.new(1, -180, 1, -58)
-Ct.Position = UDim2.new(0, 168, 0, 44)
+Ct.Size = UDim2.new(1, -186, 1, -58)
+Ct.Position = UDim2.new(0, 174, 0, 44)
 Ct.BackgroundTransparency = 1
 Ct.Active = false
 Ct.ZIndex = 14
@@ -760,7 +781,7 @@ end
 local function cTb(t, n)
 	local b = Instance.new("TextButton")
 	b.Name = "Tab_" .. n
-	b.Size = UDim2.new(0.92, 0, 0, 31)
+	b.Size = UDim2.new(0.94, 0, 0, 32)
 	b.BackgroundColor3 = Color3.fromRGB(14, 26, 21)
 	b.BackgroundTransparency = 0.35
 	b.Text = ""
@@ -773,11 +794,12 @@ local function cTb(t, n)
 	local colorBar = addLuxuryColorFrame(b, 3, 0.65, 4)
 	colorBar.BackgroundTransparency = 0.55
 
-	attachSmallIcon(b, 10, 14)
+	-- Badge ikon 24x24 pas dengan tinggi tab 32px
+	attachTabBadgeIcon(b, 9, 24)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -28, 1, 0)
-	lbl.Position = UDim2.new(0, 27, 0, 0)
+	lbl.Size = UDim2.new(1, -40, 1, 0)
+	lbl.Position = UDim2.new(0, 38, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(210,235,222)'><b>" .. t .. "</b></font>"
@@ -826,10 +848,9 @@ local uiImgP = cPg("UIImages")
 local sToolsP = cPg("ServerTools")
 local thP = cPg("Themes")
 
--- Tombol standar proporsional tanpa gambar melebar
 local function sBt(parent, text, callback)
 	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(0.95, 0, 0, 35)
+	b.Size = UDim2.new(0.95, 0, 0, 34)
 	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	b.BackgroundTransparency = 0.18
 	b.Text = ""
@@ -839,7 +860,7 @@ local function sBt(parent, text, callback)
 	b.Parent = parent
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	addLuxuryColorFrame(b, 3, 0.65, 5)
-	attachSmallIcon(b, 12, 14)
+	attachTabBadgeIcon(b, 10, 22)
 	registerResponsiveFrame(b, 0.18)
 
 	local stroke = Instance.new("UIStroke")
@@ -850,8 +871,8 @@ local function sBt(parent, text, callback)
 	table.insert(themeStrokes, stroke)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -34, 1, 0)
-	lbl.Position = UDim2.new(0, 30, 0, 0)
+	lbl.Size = UDim2.new(1, -42, 1, 0)
+	lbl.Position = UDim2.new(0, 38, 0, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.RichText = true
 	lbl.Text = "<font color='rgb(245,255,250)'><b>" .. text .. "</b></font>"
@@ -951,9 +972,9 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 end
 
 -- ====================================================================
--- HOME & RULES & EXECUTOR
+-- ISI TAB: HOME
 -- ====================================================================
-safeRun("HomeRulesExecutor", function()
+safeRun("HomeTab", function()
 	local Pr = Instance.new("Frame")
 	Pr.Size = UDim2.new(0.95, 0, 0, 96)
 	Pr.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
@@ -1015,6 +1036,30 @@ safeRun("HomeRulesExecutor", function()
 		end
 	end)
 
+	local sInfo = Instance.new("Frame")
+	sInfo.Size = UDim2.new(0.95, 0, 0, 62)
+	sInfo.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+	sInfo.BackgroundTransparency = 0.18
+	sInfo.ZIndex = 15
+	sInfo.Parent = hP
+	Instance.new("UICorner", sInfo).CornerRadius = UDim.new(0, 8)
+	addLuxuryColorFrame(sInfo, 3, 0.72, 5)
+	registerResponsiveFrame(sInfo, 0.18)
+
+	local siLbl = Instance.new("TextLabel")
+	siLbl.Size = UDim2.new(1, -20, 1, 0)
+	siLbl.Position = UDim2.new(0, 14, 0, 0)
+	siLbl.BackgroundTransparency = 1
+	siLbl.RichText = true
+	siLbl.Text = "<b>PLACE ID:</b> <font color='rgb(200,235,218)'>" .. game.PlaceId .. "</font>\n<b>PLAYERS:</b> <font color='rgb(200,235,218)'>" .. #P:GetPlayers() .. " / " .. P.MaxPlayers .. "</font>"
+	siLbl.TextColor3 = Color3.fromRGB(240, 250, 245)
+	siLbl.Font = Enum.Font.GothamBold
+	siLbl.TextSize = 11
+	siLbl.TextXAlignment = Enum.TextXAlignment.Left
+	siLbl.Active = false
+	siLbl.ZIndex = 16
+	siLbl.Parent = sInfo
+
 	sBt(hP, "COPY DISCORD LINK", function()
 		if setclipboard then
 			setclipboard("https://discord.gg/cWcbAskEt")
@@ -1023,7 +1068,279 @@ safeRun("HomeRulesExecutor", function()
 			ShowNotif("Info", "https://discord.gg/cWcbAskEt")
 		end
 	end)
+end)
 
+-- ====================================================================
+-- ISI TAB: MAINSCRIP
+-- ====================================================================
+safeRun("MainScripTab", function()
+	local sB = Instance.new("TextBox")
+	sB.Size = UDim2.new(0.95, 0, 0, 34)
+	sB.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	sB.BackgroundTransparency = 0.18
+	sB.PlaceholderText = "Cari script di sini..."
+	sB.Text = ""
+	sB.Font = Enum.Font.GothamMedium
+	sB.TextSize = 11
+	sB.TextColor3 = Color3.fromRGB(255, 255, 255)
+	sB.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	sB.ZIndex = 16
+	sB.Parent = mP
+	Instance.new("UICorner", sB).CornerRadius = UDim.new(0, 6)
+
+	local sBts = {}
+	local function aBt(t, u)
+		local b, _ = sBt(mP, t, function()
+			ShowNotif("Executing", tostring(t) .. " Loaded!")
+			sL(u)
+		end)
+		table.insert(sBts, { Instance = b, SearchName = string.lower(t) })
+	end
+
+	sB:GetPropertyChangedSignal("Text"):Connect(function()
+		local sT = string.lower(sB.Text)
+		for _, d in pairs(sBts) do
+			d.Instance.Visible = (sT == "" or string.find(d.SearchName, sT, 1, true) ~= nil)
+		end
+	end)
+
+	aBt("KORN HUB (LT2)", "https://raw.githubusercontent.com/DevKron/Kron_Hub/refs/heads/main/version_1.0")
+	aBt("BUTTER HUB (LT2)", "https://raw.githubusercontent.com/kode-sec/Butter/refs/heads/main/main.lua")
+	aBt("INVISIBLE", "https://raw.githubusercontent.com/g4247921-cmd/RLX-HUB/refs/heads/main/inivisble")
+	aBt("DARK HUB (LT2)", "https://raw.githubusercontent.com/darkxwin/darkxsourcethinkyoutousedarkx/main/darkx")
+	aBt("CAR FLY", "https://rawscripts.net/raw/Universal-Script-Car-fly-mobile-33376")
+	aBt("FLING TROLL", "https://raw.githubusercontent.com/g4247921-cmd/RELAX/refs/heads/main/FLING%20UPDATE")
+	aBt("TROLL HUB", "https://raw.githubusercontent.com/yofriendfromschool1/Sky-Hub/main/FE%20Trolling%20GUI.luau")
+	aBt("FREECAM", "https://raw.githubusercontent.com/g4247921-cmd/Freecam-rlx/refs/heads/main/Freecam")
+	aBt("TELEPORT PLAYER", "https://raw.githubusercontent.com/g4247921-cmd/MasterRLX-/refs/heads/main/TeleportPlayer")
+	aBt("MUSIK YT PLAYER", "https://raw.githubusercontent.com/Dan41/Roblox-Scripts/refs/heads/main/Youtube%20Music%20Player/YoutubeMusicPlayer.lua")
+	aBt("SC FLY", "https://pastebin.com/raw/MsL78SwX")
+	aBt("ALL DANCE/EMOTE", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
+end)
+
+-- ====================================================================
+-- ISI TAB: MUSIC
+-- ====================================================================
+safeRun("MusicTab", function()
+	local musicSound = Instance.new("Sound")
+	musicSound.Name = "RLX_MusicPlayer"
+	musicSound.Looped = false
+	musicSound.Volume = 0.6
+	musicSound.Parent = SG
+
+	local MUSIC_TRACKS = {
+		{ title = "DJ ANJAS | Akon - Beautiful", id = "rbxassetid://74697089658924" },
+		{ title = "DJ ANJAS | Rock That Body", id = "rbxassetid://101783565447343" },
+		{ title = "DJ ANJAS | BTS - Dynamite", id = "rbxassetid://126733347232402" },
+		{ title = "DJ ANJAS | Shut Up and Dance", id = "rbxassetid://94450370916048" },
+		{ title = "DJ ANJAS | Bruno Mars - Risk It All", id = "rbxassetid://102154690459052" },
+		{ title = "DJ ANJAS | Don Omar - Danza Kuduro", id = "rbxassetid://79329282818777" },
+		{ title = "DJ ANJAS | LMFAO - Party Rock Anthem", id = "rbxassetid://135323108113730" },
+		{ title = "DJ ANJAS | Justin Bieber - Baby", id = "rbxassetid://90800199937121" },
+		{ title = "DJ ANJAS | DJ Tabola Bale", id = "rbxassetid://104207837699519" },
+		{ title = "DJ ANJAS | Funkot Tung Tung Sahur", id = "rbxassetid://70860648654984" },
+	}
+
+	local musicQueue = {}
+	local random24hEnabled = false
+	local musicPaused = false
+	local currentTrackIndex = 1
+	local currentPlayingTitle = MUSIC_TRACKS[1].title
+	local customTrackId = ""
+
+	local nowPlayingCard = Instance.new("Frame")
+	nowPlayingCard.Size = UDim2.new(0.95, 0, 0, 54)
+	nowPlayingCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+	nowPlayingCard.BackgroundTransparency = 0.18
+	nowPlayingCard.ZIndex = 15
+	nowPlayingCard.Parent = muP
+	Instance.new("UICorner", nowPlayingCard).CornerRadius = UDim.new(0, 6)
+	addLuxuryColorFrame(nowPlayingCard, 3, 0.72, 5)
+	registerResponsiveFrame(nowPlayingCard, 0.18)
+
+	local nowPlayingLbl = Instance.new("TextLabel")
+	nowPlayingLbl.Size = UDim2.new(1, -20, 0, 20)
+	nowPlayingLbl.Position = UDim2.new(0, 14, 0, 5)
+	nowPlayingLbl.BackgroundTransparency = 1
+	nowPlayingLbl.Text = "NOW PLAYING: " .. currentPlayingTitle
+	nowPlayingLbl.TextColor3 = currentThemeColor
+	nowPlayingLbl.Font = Enum.Font.GothamBold
+	nowPlayingLbl.TextSize = 10
+	nowPlayingLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nowPlayingLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	nowPlayingLbl.Active = false
+	nowPlayingLbl.ZIndex = 16
+	nowPlayingLbl.Parent = nowPlayingCard
+
+	local musicTimeLbl = Instance.new("TextLabel")
+	musicTimeLbl.Size = UDim2.new(1, -20, 0, 20)
+	musicTimeLbl.Position = UDim2.new(0, 14, 0, 27)
+	musicTimeLbl.BackgroundTransparency = 1
+	musicTimeLbl.Text = "TIME: 00:00 / 00:00  |  Q: 0  |  STATUS: STOPPED"
+	musicTimeLbl.TextColor3 = Color3.fromRGB(220, 242, 232)
+	musicTimeLbl.Font = Enum.Font.GothamMedium
+	musicTimeLbl.TextSize = 9
+	musicTimeLbl.TextXAlignment = Enum.TextXAlignment.Left
+	musicTimeLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	musicTimeLbl.Active = false
+	musicTimeLbl.ZIndex = 16
+	musicTimeLbl.Parent = nowPlayingCard
+
+	local function getMusicStatusText()
+		if musicPaused then return "PAUSED"
+		elseif musicSound.IsPlaying then return "PLAYING" end
+		return "STOPPED"
+	end
+
+	local function refreshMusicTimeAndStatus()
+		musicTimeLbl.Text = string.format(
+			"TIME: %s / %s  |  Q: %d  |  STATUS: %s",
+			formatTimeMMSS(musicSound.TimePosition or 0),
+			formatTimeMMSS(musicSound.TimeLength or 0),
+			#musicQueue,
+			getMusicStatusText()
+		)
+	end
+
+	local function playTrack(soundId, title, idx)
+		local norm = normalizeAssetId(soundId)
+		if norm == "" then ShowNotif("Music", "Sound ID tidak valid"); return end
+		if type(idx) == "number" and MUSIC_TRACKS[idx] then
+			currentTrackIndex = idx
+			customTrackId = ""
+		end
+		musicPaused = false
+		currentPlayingTitle = tostring(title or norm)
+		nowPlayingLbl.Text = "NOW PLAYING: " .. currentPlayingTitle
+		refreshMusicTimeAndStatus()
+		pcall(function()
+			musicSound:Stop()
+			musicSound.SoundId = norm
+			musicSound.TimePosition = 0
+			musicSound:Play()
+		end)
+		ShowNotif("Music", currentPlayingTitle)
+	end
+
+	local function playByIndex(idx)
+		if #MUSIC_TRACKS == 0 then return end
+		local safeIdx = ((idx - 1) % #MUSIC_TRACKS) + 1
+		local tr = MUSIC_TRACKS[safeIdx]
+		playTrack(tr.id, tr.title, safeIdx)
+	end
+
+	local function pickRandomIndex()
+		if #MUSIC_TRACKS <= 1 then return 1 end
+		local pick = math.random(1, #MUSIC_TRACKS)
+		if pick == currentTrackIndex then pick = (pick % #MUSIC_TRACKS) + 1 end
+		return pick
+	end
+
+	local function advanceTrack(isAutoEnded)
+		if #musicQueue > 0 then
+			local nextItem = table.remove(musicQueue, 1)
+			customTrackId = nextItem.id
+			playTrack(nextItem.id, nextItem.title, nil)
+			return
+		end
+		if random24hEnabled then playByIndex(pickRandomIndex()); return end
+		if isAutoEnded then
+			musicPaused = false
+			pcall(function() musicSound:Stop() end)
+			refreshMusicTimeAndStatus()
+			return
+		end
+		playByIndex((currentTrackIndex % #MUSIC_TRACKS) + 1)
+	end
+
+	task.spawn(function()
+		while task.wait(0.4) do
+			if not SG.Parent then break end
+			if M.Visible or musicSound.IsPlaying or musicPaused then
+				refreshMusicTimeAndStatus()
+			end
+		end
+	end)
+
+	sBt(muP, "Play Music", function()
+		if musicPaused and musicSound.SoundId ~= "" then
+			musicPaused = false
+			pcall(function() musicSound:Resume() end)
+			refreshMusicTimeAndStatus()
+			return
+		end
+		if customTrackId ~= "" then playTrack(customTrackId, currentPlayingTitle, nil)
+		elseif #musicQueue > 0 then advanceTrack(false)
+		else playByIndex(currentTrackIndex) end
+	end)
+
+	sBt(muP, "Pause / Resume Music", function(_, lbl)
+		if musicSound.IsPlaying then
+			musicPaused = true
+			pcall(function() musicSound:Pause() end)
+			lbl.Text = "<font color='rgb(245,255,250)'><b>Pause / Resume Music (PAUSED)</b></font>"
+		elseif musicPaused then
+			musicPaused = false
+			pcall(function() musicSound:Resume() end)
+			lbl.Text = "<font color='rgb(245,255,250)'><b>Pause / Resume Music (PLAYING)</b></font>"
+		end
+		refreshMusicTimeAndStatus()
+	end)
+
+	sBt(muP, "Stop Music", function()
+		musicPaused = false
+		pcall(function() musicSound:Stop(); musicSound.TimePosition = 0 end)
+		refreshMusicTimeAndStatus()
+	end)
+
+	sBt(muP, "Skip / Next Track", function() advanceTrack(false) end)
+
+	sBt(muP, "24H Random Music: OFF", function(_, lbl)
+		random24hEnabled = not random24hEnabled
+		lbl.Text = "<font color='rgb(245,255,250)'><b>24H Random Music: " .. (random24hEnabled and "ON" or "OFF") .. "</b></font>"
+		if random24hEnabled and not musicSound.IsPlaying and not musicPaused then
+			playByIndex(pickRandomIndex())
+		end
+	end)
+
+	cSl(muP, "Music Volume (%)", 0, 100, 60, function(v)
+		pcall(function() musicSound.Volume = v / 100 end)
+	end, "%")
+
+	local customSoundBox = Instance.new("TextBox")
+	customSoundBox.Size = UDim2.new(0.95, 0, 0, 34)
+	customSoundBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	customSoundBox.BackgroundTransparency = 0.18
+	customSoundBox.PlaceholderText = "Masukkan Sound ID lagu bebas..."
+	customSoundBox.Text = ""
+	customSoundBox.Font = Enum.Font.GothamMedium
+	customSoundBox.TextSize = 10
+	customSoundBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	customSoundBox.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
+	customSoundBox.ZIndex = 16
+	customSoundBox.Parent = muP
+	Instance.new("UICorner", customSoundBox).CornerRadius = UDim.new(0, 6)
+
+	sBt(muP, "Setel Sound ID Bebas", function()
+		local norm = normalizeAssetId(customSoundBox.Text)
+		if norm == "" then ShowNotif("Music", "Masukkan Sound ID dulu"); return end
+		customTrackId = norm
+		playTrack(norm, "DJ ANJAS | Custom (" .. norm .. ")", nil)
+	end)
+
+	musicSound.Ended:Connect(function() advanceTrack(true) end)
+
+	for idx, tr in ipairs(MUSIC_TRACKS) do
+		sBt(muP, tr.title, function()
+			playByIndex(idx)
+		end)
+	end
+end)
+
+-- ====================================================================
+-- TAB LAINNYA (RULES, PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES)
+-- ====================================================================
+safeRun("OtherTabs", function()
 	for _, ruleText in ipairs({
 		"Script jangan diperjualbelikan!",
 		"Respect All Members.",
@@ -1055,54 +1372,7 @@ safeRun("HomeRulesExecutor", function()
 		l.Parent = row
 	end
 
-	local sB = Instance.new("TextBox")
-	sB.Size = UDim2.new(0.95, 0, 0, 34)
-	sB.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-	sB.BackgroundTransparency = 0.18
-	sB.PlaceholderText = "Cari script di sini..."
-	sB.Text = ""
-	sB.Font = Enum.Font.GothamMedium
-	sB.TextSize = 11
-	sB.TextColor3 = Color3.fromRGB(255, 255, 255)
-	sB.PlaceholderColor3 = Color3.fromRGB(130, 165, 148)
-	sB.ZIndex = 16
-	sB.Parent = mP
-	Instance.new("UICorner", sB).CornerRadius = UDim.new(0, 6)
-
-	local sBts = {}
-	local function aBt(pg, t, u)
-		local b, _ = sBt(pg, t, function()
-			ShowNotif("Executing", tostring(t) .. " Loaded!")
-			sL(u)
-		end)
-		table.insert(sBts, { Instance = b, SearchName = string.lower(t) })
-	end
-
-	sB:GetPropertyChangedSignal("Text"):Connect(function()
-		local sT = string.lower(sB.Text)
-		for _, d in pairs(sBts) do
-			d.Instance.Visible = (sT == "" or string.find(d.SearchName, sT, 1, true) ~= nil)
-		end
-	end)
-
-	aBt(mP, "KORN HUB (LT2)", "https://raw.githubusercontent.com/DevKron/Kron_Hub/refs/heads/main/version_1.0")
-	aBt(mP, "BUTTER HUB (LT2)", "https://raw.githubusercontent.com/kode-sec/Butter/refs/heads/main/main.lua")
-	aBt(mP, "INVISIBLE", "https://raw.githubusercontent.com/g4247921-cmd/RLX-HUB/refs/heads/main/inivisble")
-	aBt(mP, "DARK HUB (LT2)", "https://raw.githubusercontent.com/darkxwin/darkxsourcethinkyoutousedarkx/main/darkx")
-	aBt(mP, "CAR FLY", "https://rawscripts.net/raw/Universal-Script-Car-fly-mobile-33376")
-	aBt(mP, "FLING TROLL", "https://raw.githubusercontent.com/g4247921-cmd/RELAX/refs/heads/main/FLING%20UPDATE")
-	aBt(mP, "TROLL HUB", "https://raw.githubusercontent.com/yofriendfromschool1/Sky-Hub/main/FE%20Trolling%20GUI.luau")
-	aBt(mP, "FREECAM", "https://raw.githubusercontent.com/g4247921-cmd/Freecam-rlx/refs/heads/main/Freecam")
-	aBt(mP, "TELEPORT PLAYER", "https://raw.githubusercontent.com/g4247921-cmd/MasterRLX-/refs/heads/main/TeleportPlayer")
-	aBt(mP, "MUSIK YT PLAYER", "https://raw.githubusercontent.com/Dan41/Roblox-Scripts/refs/heads/main/Youtube%20Music%20Player/YoutubeMusicPlayer.lua")
-	aBt(mP, "SC FLY", "https://pastebin.com/raw/MsL78SwX")
-	aBt(mP, "ALL DANCE/EMOTE", "https://raw.githubusercontent.com/7yd7/Hub/refs/heads/Branch/GUIS/Emotes.lua")
-end)
-
--- ====================================================================
--- BG & BTN IMG TAB (MULTI-ID PREVIEW + PRELOAD CHECK)
--- ====================================================================
-safeRun("BgAndImgTab", function()
+	-- BG & BTN IMG Preview
 	local autoPrevCard = Instance.new("Frame")
 	autoPrevCard.Size = UDim2.new(0.95, 0, 0, 84)
 	autoPrevCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
@@ -1128,7 +1398,7 @@ safeRun("BgAndImgTab", function()
 
 	local autoPrevIdLbl = Instance.new("TextLabel")
 	autoPrevIdLbl.Size = UDim2.new(1, -132, 0, 18)
-	autoPrevIdLbl.Position = UDim2.new(0, 126, 0, 12)
+	autoPrevIdLbl.Position = UDim2.new(0, 126, 0, 14)
 	autoPrevIdLbl.BackgroundTransparency = 1
 	autoPrevIdLbl.Text = "ID: " .. currentBgImage
 	autoPrevIdLbl.TextColor3 = Color3.fromRGB(235, 250, 242)
@@ -1142,7 +1412,7 @@ safeRun("BgAndImgTab", function()
 
 	local autoPrevStatusLbl = Instance.new("TextLabel")
 	autoPrevStatusLbl.Size = UDim2.new(1, -132, 0, 18)
-	autoPrevStatusLbl.Position = UDim2.new(0, 126, 0, 32)
+	autoPrevStatusLbl.Position = UDim2.new(0, 126, 0, 38)
 	autoPrevStatusLbl.BackgroundTransparency = 1
 	autoPrevStatusLbl.Text = "STATUS: Checking..."
 	autoPrevStatusLbl.TextColor3 = currentThemeColor
@@ -1154,25 +1424,10 @@ safeRun("BgAndImgTab", function()
 	autoPrevStatusLbl.ZIndex = 16
 	autoPrevStatusLbl.Parent = autoPrevCard
 
-	local autoPrevHintLbl = Instance.new("TextLabel")
-	autoPrevHintLbl.Size = UDim2.new(1, -132, 0, 18)
-	autoPrevHintLbl.Position = UDim2.new(0, 126, 0, 52)
-	autoPrevHintLbl.BackgroundTransparency = 1
-	autoPrevHintLbl.Text = "Tip: Jika ID Decal tidak tampil, coba ID Image/Texture"
-	autoPrevHintLbl.TextColor3 = Color3.fromRGB(165, 200, 182)
-	autoPrevHintLbl.Font = Enum.Font.GothamMedium
-	autoPrevHintLbl.TextSize = 8
-	autoPrevHintLbl.TextXAlignment = Enum.TextXAlignment.Left
-	autoPrevHintLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	autoPrevHintLbl.Active = false
-	autoPrevHintLbl.ZIndex = 16
-	autoPrevHintLbl.Parent = autoPrevCard
-
 	local previewToken = 0
 	local function applyPreviewAsset(normId, applyToMainBg, notifyLabel)
 		previewToken = previewToken + 1
 		local myToken = previewToken
-
 		if normId == "" then
 			autoPrevThumb.Image = ""
 			autoPrevThumb.ImageTransparency = 1
@@ -1186,22 +1441,17 @@ safeRun("BgAndImgTab", function()
 			if notifyLabel then ShowNotif("Preview", notifyLabel) end
 			return
 		end
-
 		autoPrevIdLbl.Text = "ID: " .. normId
-		autoPrevStatusLbl.Text = "STATUS: Loading asset..."
+		autoPrevStatusLbl.Text = "STATUS: Loading..."
 		autoPrevThumb.Image = normId
 		autoPrevThumb.ImageTransparency = 0
-
 		if applyToMainBg then
 			currentBgImage = normId
 			BgImg.Image = normId
 			BgImg.ImageTransparency = bgImageTransparencyPct / 100
 		end
-
 		task.spawn(function()
-			pcall(function()
-				CP:PreloadAsync({ autoPrevThumb })
-			end)
+			pcall(function() CP:PreloadAsync({ autoPrevThumb }) end)
 			task.wait(0.25)
 			if myToken ~= previewToken then return end
 			if autoPrevThumb.IsLoaded then
@@ -1212,10 +1462,7 @@ safeRun("BgAndImgTab", function()
 				autoPrevStatusLbl.TextColor3 = Color3.fromRGB(255, 195, 95)
 			end
 		end)
-
-		if notifyLabel then
-			ShowNotif("Preview", notifyLabel)
-		end
+		if notifyLabel then ShowNotif("Preview", notifyLabel) end
 	end
 
 	applyPreviewAsset(currentBgImage, true, nil)
@@ -1227,22 +1474,18 @@ safeRun("BgAndImgTab", function()
 
 	cSl(uiImgP, "BG Image Transparansi (%)", 0, 90, bgImageTransparencyPct, function(v)
 		bgImageTransparencyPct = v
-		if currentBgImage ~= "" then
-			BgImg.ImageTransparency = bgImageTransparencyPct / 100
-		end
+		if currentBgImage ~= "" then BgImg.ImageTransparency = bgImageTransparencyPct / 100 end
 	end, "%")
 
 	for _, bgItem in ipairs(USER_BG_PRESETS) do
-		sBt(uiImgP, bgItem.name, function()
-			applyPreviewAsset(bgItem.id, true, bgItem.name)
-		end)
+		sBt(uiImgP, bgItem.name, function() applyPreviewAsset(bgItem.id, true, bgItem.name) end)
 	end
 
 	local customBgInput = Instance.new("TextBox")
 	customBgInput.Size = UDim2.new(0.95, 0, 0, 34)
 	customBgInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 	customBgInput.BackgroundTransparency = 0.18
-	customBgInput.PlaceholderText = "Ketik atau paste Asset ID gambar lalu tekan Enter/klik..."
+	customBgInput.PlaceholderText = "Ketik atau paste Asset ID gambar..."
 	customBgInput.Text = ""
 	customBgInput.Font = Enum.Font.GothamMedium
 	customBgInput.TextSize = 10
@@ -1252,20 +1495,14 @@ safeRun("BgAndImgTab", function()
 	customBgInput.Parent = uiImgP
 	Instance.new("UICorner", customBgInput).CornerRadius = UDim.new(0, 6)
 
-	-- Preview otomatis saat teks berubah tanpa spam notif
 	customBgInput:GetPropertyChangedSignal("Text"):Connect(function()
 		local norm = normalizeAssetId(customBgInput.Text)
-		if norm ~= "" then
-			applyPreviewAsset(norm, false, nil)
-		end
+		if norm ~= "" then applyPreviewAsset(norm, false, nil) end
 	end)
 
 	sBt(uiImgP, "Terapkan ID ke Background", function()
 		local norm = normalizeAssetId(customBgInput.Text)
-		if norm == "" then
-			ShowNotif("Preview", "Masukkan Asset ID dulu")
-			return
-		end
+		if norm == "" then ShowNotif("Preview", "Masukkan Asset ID dulu"); return end
 		applyPreviewAsset(norm, true, "Applied " .. norm)
 	end)
 
@@ -1273,57 +1510,32 @@ safeRun("BgAndImgTab", function()
 		customBgInput.Text = ""
 		applyPreviewAsset("", true, "Background Cleared")
 	end)
-end)
 
--- ====================================================================
--- PLAYER, LIGHTING, PARTICLES, TOOLS & THEMES
--- ====================================================================
-safeRun("CoreFeatures", function()
-	local _WS = 16
-	local _JP = 50
-	local Nc = false
-	local aFling = false
-	local infJumpActive = false
-	local bhopActive = false
-
+	-- Player, Lighting, Cinematic, Visual, Particles, Tools, Themes
+	local _WS, _JP, Nc, aFling, infJumpActive, bhopActive = 16, 50, false, false, false, false
 	local function applyMovement()
-		local char = L.Character
-		if not char then return end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		if hum and hum.Health > 0 then
-			hum.WalkSpeed = _WS
-			hum.UseJumpPower = true
-			hum.JumpPower = _JP
-		end
+		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then hum.WalkSpeed = _WS; hum.UseJumpPower = true; hum.JumpPower = _JP end
 	end
-
 	R.Heartbeat:Connect(function()
-		local char = L.Character
-		if not char then return end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-
+		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
+		local hrp = L.Character and L.Character:FindFirstChild("HumanoidRootPart")
 		if hum and hum.Health > 0 then
 			if hum.WalkSpeed ~= _WS then hum.WalkSpeed = _WS end
 			if hum.JumpPower ~= _JP then hum.UseJumpPower = true; hum.JumpPower = _JP end
-			if bhopActive and hum.FloorMaterial ~= Enum.Material.Air then
-				hum:ChangeState(Enum.HumanoidStateType.Jumping)
-			end
+			if bhopActive and hum.FloorMaterial ~= Enum.Material.Air then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
 		end
-
 		if aFling and hrp then
-			if hrp.AssemblyLinearVelocity.Magnitude > 45 then hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end
-			if hrp.AssemblyAngularVelocity.Magnitude > 45 then hrp.AssemblyAngularVelocity = Vector3.new(0, 0, 0) end
+			if hrp.AssemblyLinearVelocity.Magnitude > 45 then hrp.AssemblyLinearVelocity = Vector3.zero end
+			if hrp.AssemblyAngularVelocity.Magnitude > 45 then hrp.AssemblyAngularVelocity = Vector3.zero end
 		end
 	end)
-
 	U.JumpRequest:Connect(function()
 		if infJumpActive and L.Character then
 			local hum = L.Character:FindFirstChildOfClass("Humanoid")
 			if hum and hum.Health > 0 then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
 		end
 	end)
-
 	R.Stepped:Connect(function()
 		if Nc and L.Character then
 			pcall(function()
@@ -1333,36 +1545,27 @@ safeRun("CoreFeatures", function()
 			end)
 		end
 	end)
-
 	cSl(pP, "WalkSpeed", 16, 120, 16, function(v) _WS = v; applyMovement() end)
 	cSl(pP, "JumpPower", 50, 200, 50, function(v) _JP = v; applyMovement() end)
-
-	sBt(pP, "Noclip: OFF", function(_, lbl)
-		Nc = not Nc
-		lbl.Text = "<font color='rgb(245,255,250)'><b>Noclip: " .. (Nc and "ON" or "OFF") .. "</b></font>"
-	end)
-
-	sBt(pP, "Anti-Fling: OFF", function(_, lbl)
-		aFling = not aFling
-		lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-Fling: " .. (aFling and "ON" or "OFF") .. "</b></font>"
-	end)
-
-	sBt(pP, "Infinite Jump: OFF", function(_, lbl)
-		infJumpActive = not infJumpActive
-		lbl.Text = "<font color='rgb(245,255,250)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>"
-	end)
-
-	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl)
-		bhopActive = not bhopActive
-		lbl.Text = "<font color='rgb(245,255,250)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>"
-	end)
+	sBt(pP, "Noclip: OFF", function(_, lbl) Nc = not Nc; lbl.Text = "<font color='rgb(245,255,250)'><b>Noclip: " .. (Nc and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Anti-Fling: OFF", function(_, lbl) aFling = not aFling; lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-Fling: " .. (aFling and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Infinite Jump: OFF", function(_, lbl) infJumpActive = not infJumpActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>" end)
+	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl) bhopActive = not bhopActive; lbl.Text = "<font color='rgb(245,255,250)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>" end)
 
 	sBt(lP, "Morning (06:00)", function() Ltg.ClockTime = 6 end)
 	sBt(lP, "Day (12:00)", function() Ltg.ClockTime = 12 end)
 	sBt(lP, "Sunset (17:30)", function() Ltg.ClockTime = 17.5 end)
 	sBt(lP, "Night (00:00)", function() Ltg.ClockTime = 0 end)
-	sBt(lP, "Fullbright", function()
-		Ltg.Brightness = 2; Ltg.ClockTime = 14; Ltg.FogEnd = 100000; Ltg.GlobalShadows = false
+	sBt(lP, "Fullbright", function() Ltg.Brightness = 2; Ltg.ClockTime = 14; Ltg.FogEnd = 100000; Ltg.GlobalShadows = false end)
+
+	sBt(cP, "Reset Camera", function()
+		local cam = getCam()
+		if cam then cam.CameraType = Enum.CameraType.Custom end
+	end)
+	sBt(vP, "Reset Lighting Effects", function()
+		for _, child in pairs(Ltg:GetChildren()) do
+			if string.find(child.Name, "RLX_") then pcall(function() child:Destroy() end) end
+		end
 	end)
 
 	sBt(ptP, "Particle: Smooth Snow", function() setFallMode("Snow") end)
@@ -1374,9 +1577,9 @@ safeRun("CoreFeatures", function()
 		if not antiAfkConn then
 			antiAfkConn = L.Idled:Connect(function()
 				pcall(function()
-					VU:Button2Down(Vector2.new(0, 0), getCam() and getCam().CFrame or CFrame.new())
+					VU:Button2Down(Vector2.zero, getCam() and getCam().CFrame or CFrame.new())
 					task.wait(1)
-					VU:Button2Up(Vector2.new(0, 0), getCam() and getCam().CFrame or CFrame.new())
+					VU:Button2Up(Vector2.zero, getCam() and getCam().CFrame or CFrame.new())
 				end)
 			end)
 		else
@@ -1384,7 +1587,6 @@ safeRun("CoreFeatures", function()
 		end
 		lbl.Text = "<font color='rgb(245,255,250)'><b>Anti-AFK: " .. (antiAfkConn and "ON" or "OFF") .. "</b></font>"
 	end)
-
 	sBt(sToolsP, "Rejoin Server", function()
 		if #P:GetPlayers() <= 1 then TS_Svc:Teleport(game.PlaceId, L)
 		else TS_Svc:TeleportToPlaceInstance(game.PlaceId, game.JobId, L) end
@@ -1397,7 +1599,6 @@ safeRun("CoreFeatures", function()
 		{ name = "Royal Violet", main = Color3.fromRGB(168, 85, 247), active = Color3.fromRGB(52, 24, 82), hover = Color3.fromRGB(42, 20, 66) },
 		{ name = "Crimson Velvet", main = Color3.fromRGB(244, 63, 94), active = Color3.fromRGB(76, 18, 30), hover = Color3.fromRGB(60, 16, 26) },
 	}
-
 	for _, tp in ipairs(THEME_PRESETS) do
 		sBt(thP, "Theme: " .. tp.name, function()
 			currentThemeColor = tp.main
@@ -1422,7 +1623,7 @@ safeRun("CoreFeatures", function()
 end)
 
 -- ====================================================================
--- REGISTER TABS & INITIALIZE
+-- DAFTAR TAB (LENGKAP + UKURAN PAS)
 -- ====================================================================
 safeRun("TabsInit", function()
 	cTb("HOME", "Home")

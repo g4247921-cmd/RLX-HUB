@@ -1,6 +1,6 @@
 -- ====================================================================
--- RLX HUB - UPDATED PATCH (ANTI UICORNER DUP, RESPAWN EMITTER, LOOP & RESET POS)
--- Developed by AnjaszRelaxz
+-- RLX HUB - INTERNAL RLX CHAT ONLY (NO ROBLOX CHAT, AUTO DETECT & AVA)
+-- Auto Role [DEVELOPER], Search + 24h Reset, & Dev Chat Log
 -- ====================================================================
 
 local function safeRun(name, fn)
@@ -53,12 +53,32 @@ if oldGui then
 end
 
 -- ====================================================================
--- KONFIGURASI TEMA & ASSET
+-- KONFIGURASI TEMA, ROLE & ASSET
 -- ====================================================================
 local currentThemeColor = Color3.fromRGB(0, 230, 118)
 local currentAccentGreen = Color3.fromRGB(0, 230, 118)
 local currentTabActiveBg = Color3.fromRGB(16, 78, 48)
 local currentButtonHoverBg = Color3.fromRGB(18, 62, 40)
+
+local DEVELOPER_USERNAMES = {
+	["anjasbackup6"] = true,
+	["anjaszrelaxz"] = true,
+}
+
+local function normalizeUsername(userName)
+	return string.lower(string.match(tostring(userName or ""), "^%s*(.-)%s*$") or "")
+end
+
+local function isDevUser(userName)
+	return DEVELOPER_USERNAMES[normalizeUsername(userName)] == true
+end
+
+local function getSpecialRoleBadge(userName)
+	if isDevUser(userName) then
+		return "DEVELOPER"
+	end
+	return nil
+end
 
 local frameTransparencyPct = 20
 local bgImageTransparencyPct = 15
@@ -101,16 +121,6 @@ local function normalizeAssetId(raw)
 	end
 	local digits = string.match(trimmed, "%d+")
 	return digits and ("rbxassetid://" .. digits) or ""
-end
-
-local function formatTimeMMSS(sec)
-	if type(sec) ~= "number" or sec ~= sec or sec < 0 then
-		return "00:00"
-	end
-	local total = math.floor(sec)
-	local m = math.floor(total / 60)
-	local s = total % 60
-	return string.format("%02d:%02d", m, s)
 end
 
 -- ====================================================================
@@ -833,7 +843,7 @@ CB.MouseButton1Click:Connect(function()
 end)
 
 -- ====================================================================
--- SIDEBAR & TAB LIST TERATUR (1..12) + TEKS SIMETRIS DI TENGAH
+-- SIDEBAR & TAB LIST TERATUR + TEKS SIMETRIS DI TENGAH
 -- ====================================================================
 local Sb = Instance.new("ScrollingFrame")
 Sb.Name = "Sidebar"
@@ -1008,7 +1018,7 @@ end
 local hP = cPg("Home")
 local rP = cPg("Rules")
 local mP = cPg("MainScrip")
-local muP = cPg("Music")
+local chatP = cPg("Chat")
 local pP = cPg("Player")
 local lP = cPg("Lighting")
 local cP = cPg("Cinematic")
@@ -1400,271 +1410,562 @@ safeRun("HomeRulesMainScrip", function()
 end)
 
 -- ====================================================================
--- 4. MUSIC TAB (DENGAN LOOP CURRENT TRACK)
+-- 4. RLX HUB INTERNAL CHAT ONLY (AUTO DETECT, 24H RESET, SEARCH & DEV LOG)
 -- ====================================================================
-safeRun("MusicTab", function()
-	local musicSound = Instance.new("Sound")
-	musicSound.Name = "RLX_MusicPlayer"
-	musicSound.Looped = false
-	musicSound.Volume = 0.6
-	musicSound.Parent = SG
+safeRun("RLXChatTab", function()
+	local RESET_24H_SECONDS = 24 * 60 * 60
+	local last24hResetClock = os.clock()
 
-	local MUSIC_TRACKS = {
-		{ title = "DJ ANJAS | Akon - Beautiful", id = "rbxassetid://74697089658924" },
-		{ title = "DJ ANJAS | Rock That Body", id = "rbxassetid://101783565447343" },
-		{ title = "DJ ANJAS | BTS - Dynamite", id = "rbxassetid://126733347232402" },
-		{ title = "DJ ANJAS | BTS - Boy With Luv", id = "rbxassetid://107125033696959" },
-		{ title = "DJ ANJAS | Shut Up and Dance", id = "rbxassetid://94450370916048" },
-		{ title = "DJ ANJAS | Clean Bandit - Solo", id = "rbxassetid://114687544788686" },
-		{ title = "DJ ANJAS | Bruno Mars - Risk It All", id = "rbxassetid://102154690459052" },
-		{ title = "DJ ANJAS | Don Omar - Danza Kuduro", id = "rbxassetid://79329282818777" },
-		{ title = "DJ ANJAS | LMFAO - Party Rock Anthem", id = "rbxassetid://135323108113730" },
-		{ title = "DJ ANJAS | The Weeknd - I Feel It Coming", id = "rbxassetid://77961834558250" },
-		{ title = "DJ ANJAS | Justin Bieber - Baby", id = "rbxassetid://90800199937121" },
-		{ title = "DJ ANJAS | DJ Tabola Bale", id = "rbxassetid://104207837699519" },
-		{ title = "DJ ANJAS | Funkot Tung Tung Sahur", id = "rbxassetid://70860648654984" },
-	}
+	local seenMessageKeys = {}
+	local chatOrder = 0
+	local avatarCache = {}
+	local messageEntries = {}
+	local devLogLines = {}
+	local currentSearchQuery = ""
+	local sendingLock = false
+	local localIsDev = isDevUser(L.Name)
 
-	local musicQueue = {}
-	local random24hEnabled = false
-	local loopCurrentTrack = false
-	local musicPaused = false
-	local currentTrackIndex = 1
-	local currentPlayingTitle = MUSIC_TRACKS[1].title
-	local customTrackId = ""
+	local function getHeadshotUrl(userId)
+		if avatarCache[userId] then
+			return avatarCache[userId]
+		end
+		local url = ""
+		pcall(function()
+			url = P:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if url and url ~= "" then
+			avatarCache[userId] = url
+		end
+		return url
+	end
 
-	local nowPlayingCard = Instance.new("Frame")
-	nowPlayingCard.LayoutOrder = 0
-	nowPlayingCard.Size = UDim2.new(0.95, 0, 0, 54)
-	nowPlayingCard.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
-	nowPlayingCard.BackgroundTransparency = 0.18
-	nowPlayingCard.ZIndex = 15
-	nowPlayingCard.Parent = muP
-	getOrCreateCorner(nowPlayingCard, UDim.new(0, 6))
-	addLuxuryColorFrame(nowPlayingCard, 3, 0.72, 5)
-	registerResponsiveFrame(nowPlayingCard, 0.18)
+	local function getDetectedRlxUsers()
+		local list = {}
+		for _, plr in ipairs(P:GetPlayers()) do
+			if plr == L or plr:GetAttribute("RLXHubActive") == true then
+				table.insert(list, plr)
+			end
+		end
+		return list
+	end
 
-	local npStroke = Instance.new("UIStroke")
-	npStroke.Thickness = 1
-	npStroke.Transparency = 0.6
-	npStroke.Color = currentThemeColor
-	npStroke.Parent = nowPlayingCard
-	table.insert(themeStrokes, npStroke)
-	attachGradient360(npStroke, 3.2)
+	local function sanitizeRlxText(raw)
+		local s = tostring(raw or "")
+		s = string.gsub(s, "[\r\n]+", " ")
+		s = string.match(s, "^%s*(.-)%s*$") or ""
+		if #s > 180 then
+			s = string.sub(s, 1, 180)
+		end
+		return s
+	end
 
-	local nowPlayingLbl = Instance.new("TextLabel")
-	nowPlayingLbl.Size = UDim2.new(1, 0, 0, 20)
-	nowPlayingLbl.Position = UDim2.new(0, 0, 0, 5)
-	nowPlayingLbl.BackgroundTransparency = 1
-	nowPlayingLbl.Text = "NOW PLAYING: " .. currentPlayingTitle
-	nowPlayingLbl.TextColor3 = currentThemeColor
-	nowPlayingLbl.Font = Enum.Font.GothamBold
-	nowPlayingLbl.TextSize = 10
-	nowPlayingLbl.TextXAlignment = Enum.TextXAlignment.Center
-	nowPlayingLbl.TextYAlignment = Enum.TextYAlignment.Center
-	nowPlayingLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	nowPlayingLbl.Active = false
-	nowPlayingLbl.ZIndex = 16
-	nowPlayingLbl.Parent = nowPlayingCard
-	applyReadableTextStyle(nowPlayingLbl)
-	attachGradient360(nowPlayingLbl, 3.5)
-	registerThemeText(nowPlayingLbl, function(col)
-		nowPlayingLbl.TextColor3 = col
-		return "NOW PLAYING: " .. currentPlayingTitle
+	local function formatRemaining24h()
+		local rem = math.max(0, RESET_24H_SECONDS - (os.clock() - last24hResetClock))
+		local hrs = math.floor(rem / 3600)
+		local mins = math.floor((rem % 3600) / 60)
+		return string.format("%02dj %02dm", hrs, mins)
+	end
+
+	-- Banner info auto-detect user & timer reset 24 jam
+	local chatBanner = Instance.new("Frame")
+	chatBanner.LayoutOrder = 1
+	chatBanner.Size = UDim2.new(0.95, 0, 0, 44)
+	chatBanner.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
+	chatBanner.BackgroundTransparency = 0.18
+	chatBanner.ZIndex = 15
+	chatBanner.Parent = chatP
+	getOrCreateCorner(chatBanner, UDim.new(0, 8))
+	addLuxuryColorFrame(chatBanner, 3, 0.72, 5)
+	registerResponsiveFrame(chatBanner, 0.18)
+
+	local cbStroke = Instance.new("UIStroke")
+	cbStroke.Thickness = 1
+	cbStroke.Transparency = 0.6
+	cbStroke.Color = currentThemeColor
+	cbStroke.Parent = chatBanner
+	table.insert(themeStrokes, cbStroke)
+	attachGradient360(cbStroke, 3.2)
+
+	local chatHeaderLbl = Instance.new("TextLabel")
+	chatHeaderLbl.Size = UDim2.new(1, 0, 1, 0)
+	chatHeaderLbl.Position = UDim2.new(0, 0, 0, 0)
+	chatHeaderLbl.BackgroundTransparency = 1
+	chatHeaderLbl.RichText = true
+	chatHeaderLbl.Font = Enum.Font.GothamBold
+	chatHeaderLbl.TextSize = 9
+	chatHeaderLbl.TextXAlignment = Enum.TextXAlignment.Center
+	chatHeaderLbl.TextYAlignment = Enum.TextYAlignment.Center
+	chatHeaderLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	chatHeaderLbl.Active = false
+	chatHeaderLbl.ZIndex = 16
+	chatHeaderLbl.Parent = chatBanner
+	applyReadableTextStyle(chatHeaderLbl)
+	attachGradient360(chatHeaderLbl, 3.5)
+
+	local function refreshChatHeader()
+		local n = #getDetectedRlxUsers()
+		chatHeaderLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX CHAT</b></font>  <font color='rgb(220,245,232)'>|  " .. n .. " User  |  Reset 24j: " .. formatRemaining24h() .. "</font>"
+	end
+	refreshChatHeader()
+	registerThemeText(chatHeaderLbl, function()
+		refreshChatHeader()
+		return chatHeaderLbl.Text
 	end)
 
-	local musicTimeLbl = Instance.new("TextLabel")
-	musicTimeLbl.Size = UDim2.new(1, 0, 0, 20)
-	musicTimeLbl.Position = UDim2.new(0, 0, 0, 27)
-	musicTimeLbl.BackgroundTransparency = 1
-	musicTimeLbl.Text = "TIME: 00:00 / 00:00  |  Q: 0  |  STATUS: STOPPED"
-	musicTimeLbl.Font = Enum.Font.GothamMedium
-	musicTimeLbl.TextSize = 9
-	musicTimeLbl.TextXAlignment = Enum.TextXAlignment.Center
-	musicTimeLbl.TextYAlignment = Enum.TextYAlignment.Center
-	musicTimeLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	musicTimeLbl.Active = false
-	musicTimeLbl.ZIndex = 16
-	musicTimeLbl.Parent = nowPlayingCard
-	applyReadableTextStyle(musicTimeLbl)
+	-- Baris pencarian chat (+ tombol LOG CHAT khusus USN Dev)
+	local searchRow = Instance.new("Frame")
+	searchRow.LayoutOrder = 2
+	searchRow.Size = UDim2.new(0.95, 0, 0, 30)
+	searchRow.BackgroundTransparency = 1
+	searchRow.ZIndex = 15
+	searchRow.Parent = chatP
 
-	local function getMusicStatusText()
-		if musicPaused then return "PAUSED"
-		elseif musicSound.IsPlaying then return "PLAYING" end
-		return "STOPPED"
-	end
+	local searchBox = Instance.new("TextBox")
+	searchBox.Name = "RLXChatSearchBox"
+	searchBox.Size = localIsDev and UDim2.new(1, -82, 1, 0) or UDim2.new(1, 0, 1, 0)
+	searchBox.Position = UDim2.new(0, 0, 0, 0)
+	searchBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	searchBox.BackgroundTransparency = 0.18
+	searchBox.PlaceholderText = "Cari pesan atau username..."
+	searchBox.Text = ""
+	searchBox.TextXAlignment = Enum.TextXAlignment.Left
+	searchBox.Font = Enum.Font.GothamMedium
+	searchBox.TextSize = 10
+	searchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	searchBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
+	searchBox.ClearTextOnFocus = false
+	searchBox.ZIndex = 16
+	searchBox.Parent = searchRow
+	getOrCreateCorner(searchBox, UDim.new(0, 6))
 
-	local function refreshMusicTimeAndStatus()
-		musicTimeLbl.Text = string.format(
-			"TIME: %s / %s  |  Q: %d  |  STATUS: %s",
-			formatTimeMMSS(musicSound.TimePosition or 0),
-			formatTimeMMSS(musicSound.TimeLength or 0),
-			#musicQueue,
-			getMusicStatusText()
-		)
-	end
+	local sbPad = Instance.new("UIPadding")
+	sbPad.PaddingLeft = UDim.new(0, 10)
+	sbPad.PaddingRight = UDim.new(0, 10)
+	sbPad.Parent = searchBox
 
-	local function playTrack(soundId, title, idx)
-		local norm = normalizeAssetId(soundId)
-		if norm == "" then ShowNotif("Music", "Sound ID tidak valid"); return end
-		if type(idx) == "number" and MUSIC_TRACKS[idx] then
-			currentTrackIndex = idx
-			customTrackId = ""
-		end
-		musicPaused = false
-		currentPlayingTitle = tostring(title or norm)
-		nowPlayingLbl.Text = "NOW PLAYING: " .. currentPlayingTitle
-		refreshMusicTimeAndStatus()
-		pcall(function()
-			musicSound:Stop()
-			musicSound.SoundId = norm
-			musicSound.TimePosition = 0
-			musicSound:Play()
+	local sbStroke = Instance.new("UIStroke")
+	sbStroke.Thickness = 1
+	sbStroke.Transparency = 0.55
+	sbStroke.Color = currentThemeColor
+	sbStroke.Parent = searchBox
+	table.insert(themeStrokes, sbStroke)
+
+	local devLogDrawer = nil
+	local devLogScroll = nil
+	local devLogText = nil
+
+	if localIsDev then
+		local devLogBtn = Instance.new("TextButton")
+		devLogBtn.Name = "DevChatLogBtn"
+		devLogBtn.Size = UDim2.new(0, 76, 1, 0)
+		devLogBtn.Position = UDim2.new(1, -76, 0, 0)
+		devLogBtn.BackgroundColor3 = currentTabActiveBg
+		devLogBtn.BackgroundTransparency = 0.15
+		devLogBtn.Text = "DEV LOG"
+		devLogBtn.Font = Enum.Font.GothamBold
+		devLogBtn.TextSize = 9
+		devLogBtn.TextColor3 = Color3.fromRGB(255, 210, 75)
+		devLogBtn.ZIndex = 17
+		devLogBtn.Parent = searchRow
+		getOrCreateCorner(devLogBtn, UDim.new(0, 6))
+		applyReadableTextStyle(devLogBtn)
+
+		local dlStroke = Instance.new("UIStroke")
+		dlStroke.Thickness = 1
+		dlStroke.Transparency = 0.35
+		dlStroke.Color = Color3.fromRGB(255, 210, 75)
+		dlStroke.Parent = devLogBtn
+
+		devLogDrawer = Instance.new("Frame")
+		devLogDrawer.Name = "DevOnlyLogDrawer"
+		devLogDrawer.LayoutOrder = 3
+		devLogDrawer.Size = UDim2.new(0.95, 0, 0, 74)
+		devLogDrawer.BackgroundColor3 = Color3.fromRGB(14, 22, 18)
+		devLogDrawer.BackgroundTransparency = 0.16
+		devLogDrawer.Visible = false
+		devLogDrawer.ZIndex = 16
+		devLogDrawer.Parent = chatP
+		getOrCreateCorner(devLogDrawer, UDim.new(0, 7))
+
+		local ddStroke = Instance.new("UIStroke")
+		ddStroke.Thickness = 1
+		ddStroke.Transparency = 0.45
+		ddStroke.Color = Color3.fromRGB(255, 210, 75)
+		ddStroke.Parent = devLogDrawer
+
+		devLogScroll = Instance.new("ScrollingFrame")
+		devLogScroll.Size = UDim2.new(1, -12, 1, -10)
+		devLogScroll.Position = UDim2.new(0, 6, 0, 5)
+		devLogScroll.BackgroundTransparency = 1
+		devLogScroll.ScrollBarThickness = 2
+		devLogScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 210, 75)
+		devLogScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		devLogScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+		devLogScroll.ZIndex = 17
+		devLogScroll.Parent = devLogDrawer
+
+		devLogText = Instance.new("TextLabel")
+		devLogText.Size = UDim2.new(1, -4, 0, 0)
+		devLogText.AutomaticSize = Enum.AutomaticSize.Y
+		devLogText.BackgroundTransparency = 1
+		devLogText.Text = "[DEV LOG] Menunggu aktivitas chat..."
+		devLogText.TextColor3 = Color3.fromRGB(235, 245, 238)
+		devLogText.Font = Enum.Font.Code
+		devLogText.TextSize = 9
+		devLogText.TextWrapped = true
+		devLogText.TextXAlignment = Enum.TextXAlignment.Left
+		devLogText.TextYAlignment = Enum.TextYAlignment.Top
+		devLogText.ZIndex = 18
+		devLogText.Parent = devLogScroll
+
+		devLogBtn.Activated:Connect(function()
+			Ck()
+			devLogDrawer.Visible = not devLogDrawer.Visible
 		end)
-		ShowNotif("Music", currentPlayingTitle)
 	end
 
-	local function playByIndex(idx)
-		if #MUSIC_TRACKS == 0 then return end
-		local safeIdx = ((idx - 1) % #MUSIC_TRACKS) + 1
-		local tr = MUSIC_TRACKS[safeIdx]
-		playTrack(tr.id, tr.title, safeIdx)
+	local function refreshDevLogText()
+		if not localIsDev or not devLogText then return end
+		if #devLogLines == 0 then
+			devLogText.Text = "[DEV LOG] Belum ada log chat tercatat."
+		else
+			devLogText.Text = table.concat(devLogLines, "\n")
+		end
 	end
 
-	local function pickRandomIndex()
-		if #MUSIC_TRACKS <= 1 then return 1 end
-		local pick = math.random(1, #MUSIC_TRACKS)
-		if pick == currentTrackIndex then pick = (pick % #MUSIC_TRACKS) + 1 end
-		return pick
+	local function applySearchFilter()
+		local q = string.lower(string.match(currentSearchQuery, "^%s*(.-)%s*$") or "")
+		for _, entry in ipairs(messageEntries) do
+			if entry.frame and entry.frame.Parent then
+				if q == "" then
+					entry.frame.Visible = true
+				else
+					local hit = (string.find(entry.searchBlob, q, 1, true) ~= nil)
+					entry.frame.Visible = hit
+				end
+			end
+		end
 	end
 
-	local function advanceTrack(isAutoEnded)
-		if isAutoEnded and loopCurrentTrack and musicSound.SoundId ~= "" then
+	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		currentSearchQuery = searchBox.Text
+		applySearchFilter()
+	end)
+
+	local chatLogBox = Instance.new("ScrollingFrame")
+	chatLogBox.Name = "RLXChatMessageList"
+	chatLogBox.LayoutOrder = 4
+	chatLogBox.Size = UDim2.new(0.95, 0, 0, 128)
+	chatLogBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	chatLogBox.BackgroundTransparency = 0.22
+	chatLogBox.BorderSizePixel = 0
+	chatLogBox.ScrollBarThickness = 3
+	chatLogBox.ScrollBarImageColor3 = currentThemeColor
+	chatLogBox.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+	chatLogBox.ScrollingDirection = Enum.ScrollingDirection.Y
+	chatLogBox.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	chatLogBox.CanvasSize = UDim2.new(0, 0, 0, 0)
+	chatLogBox.Active = true
+	chatLogBox.ZIndex = 15
+	chatLogBox.Parent = chatP
+	getOrCreateCorner(chatLogBox, UDim.new(0, 8))
+	registerResponsiveFrame(chatLogBox, 0.22)
+
+	local logStroke = Instance.new("UIStroke")
+	logStroke.Thickness = 1
+	logStroke.Transparency = 0.55
+	logStroke.Color = currentThemeColor
+	logStroke.Parent = chatLogBox
+	table.insert(themeStrokes, logStroke)
+	attachGradient360(logStroke, 3.2)
+
+	local logLayout = Instance.new("UIListLayout")
+	logLayout.Padding = UDim.new(0, 6)
+	logLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	logLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	logLayout.Parent = chatLogBox
+
+	local logPad = Instance.new("UIPadding")
+	logPad.PaddingTop = UDim.new(0, 6)
+	logPad.PaddingBottom = UDim.new(0, 8)
+	logPad.PaddingLeft = UDim.new(0, 6)
+	logPad.PaddingRight = UDim.new(0, 6)
+	logPad.Parent = chatLogBox
+
+	local function scrollChatToBottom()
+		task.defer(function()
 			pcall(function()
-				musicSound.TimePosition = 0
-				musicSound:Play()
+				local maxY = math.max(0, chatLogBox.AbsoluteCanvasSize.Y - chatLogBox.AbsoluteWindowSize.Y)
+				chatLogBox.CanvasPosition = Vector2.new(0, maxY + 40)
 			end)
-			refreshMusicTimeAndStatus()
-			return
-		end
-		if #musicQueue > 0 then
-			local nextItem = table.remove(musicQueue, 1)
-			customTrackId = nextItem.id
-			playTrack(nextItem.id, nextItem.title, nil)
-			return
-		end
-		if random24hEnabled then playByIndex(pickRandomIndex()); return end
-		if isAutoEnded then
-			musicPaused = false
-			pcall(function() musicSound:Stop() end)
-			refreshMusicTimeAndStatus()
-			return
-		end
-		playByIndex((currentTrackIndex % #MUSIC_TRACKS) + 1)
+		end)
 	end
+
+	local function clearChatHistory24h()
+		seenMessageKeys = {}
+		chatOrder = 0
+		messageEntries = {}
+		if localIsDev then
+			devLogLines = {}
+			refreshDevLogText()
+		end
+		for _, child in ipairs(chatLogBox:GetChildren()) do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		last24hResetClock = os.clock()
+		refreshChatHeader()
+	end
+
+	local function appendChatMessage(userId, displayName, userName, messageText, msgId)
+		local cleanMsg = sanitizeRlxText(messageText)
+		if cleanMsg == "" then return end
+
+		local key = tostring(msgId or (tostring(userId) .. ":" .. cleanMsg))
+		if seenMessageKeys[key] then return end
+		seenMessageKeys[key] = true
+
+		chatOrder = chatOrder + 1
+
+		local nickText = tostring(displayName or userName or "RLX User")
+		local handleText = tostring(userName or "")
+		local roleBadge = getSpecialRoleBadge(handleText)
+
+		if localIsDev then
+			local stamp = os.date("%H:%M:%S")
+			local rolePrefix = roleBadge and ("[" .. roleBadge .. "] ") or ""
+			table.insert(devLogLines, string.format("[%s] %s@%s (%s): %s", stamp, rolePrefix, handleText, nickText, cleanMsg))
+			if #devLogLines > 120 then
+				table.remove(devLogLines, 1)
+			end
+			refreshDevLogText()
+		end
+
+		local bubble = Instance.new("Frame")
+		bubble.Name = "ChatMsg_" .. chatOrder
+		bubble.LayoutOrder = chatOrder
+		bubble.Size = UDim2.new(1, -6, 0, 50)
+		bubble.BackgroundColor3 = Color3.fromRGB(16, 28, 22)
+		bubble.BackgroundTransparency = 0.18
+		bubble.ZIndex = 16
+		bubble.Parent = chatLogBox
+		getOrCreateCorner(bubble, UDim.new(0, 7))
+
+		local bStroke = Instance.new("UIStroke")
+		bStroke.Thickness = 1
+		bStroke.Transparency = 0.65
+		bStroke.Color = currentThemeColor
+		bStroke.Parent = bubble
+		table.insert(themeStrokes, bStroke)
+
+		local ava = Instance.new("ImageLabel")
+		ava.Size = UDim2.new(0, 34, 0, 34)
+		ava.Position = UDim2.new(0, 8, 0.5, -17)
+		ava.BackgroundColor3 = Color3.fromRGB(24, 38, 31)
+		ava.Image = getHeadshotUrl(tonumber(userId) or L.UserId)
+		ava.ScaleType = Enum.ScaleType.Crop
+		ava.Active = false
+		ava.ZIndex = 17
+		ava.Parent = bubble
+		getOrCreateCorner(ava, UDim.new(1, 0))
+
+		local nickLbl = Instance.new("TextLabel")
+		nickLbl.Size = UDim2.new(1, -54, 0, 16)
+		nickLbl.Position = UDim2.new(0, 48, 0, 5)
+		nickLbl.BackgroundTransparency = 1
+		nickLbl.RichText = true
+		local roleTag = ""
+		if roleBadge then
+			roleTag = "  <font color='rgb(255,210,75)'><b>[" .. roleBadge .. "]</b></font>"
+		end
+		nickLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>" .. nickText .. "</b></font>  <font color='rgb(175,205,190)'>@" .. handleText .. "</font>" .. roleTag
+		nickLbl.Font = Enum.Font.GothamBold
+		nickLbl.TextSize = 10
+		nickLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nickLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		nickLbl.Active = false
+		nickLbl.ZIndex = 17
+		nickLbl.Parent = bubble
+		applyReadableTextStyle(nickLbl)
+
+		local msgLbl = Instance.new("TextLabel")
+		msgLbl.Size = UDim2.new(1, -54, 0, 22)
+		msgLbl.Position = UDim2.new(0, 48, 0, 22)
+		msgLbl.BackgroundTransparency = 1
+		msgLbl.Text = cleanMsg
+		msgLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		msgLbl.Font = Enum.Font.GothamMedium
+		msgLbl.TextSize = 10
+		msgLbl.TextWrapped = true
+		msgLbl.TextXAlignment = Enum.TextXAlignment.Left
+		msgLbl.TextYAlignment = Enum.TextYAlignment.Top
+		msgLbl.Active = false
+		msgLbl.ZIndex = 17
+		msgLbl.Parent = bubble
+		applyReadableTextStyle(msgLbl)
+
+		local searchBlob = string.lower(nickText .. " " .. handleText .. " " .. cleanMsg)
+		table.insert(messageEntries, {
+			frame = bubble,
+			searchBlob = searchBlob
+		})
+
+		local q = string.lower(string.match(currentSearchQuery, "^%s*(.-)%s*$") or "")
+		if q ~= "" then
+			bubble.Visible = (string.find(searchBlob, q, 1, true) ~= nil)
+		end
+
+		scrollChatToBottom()
+	end
+
+	local inputRow = Instance.new("Frame")
+	inputRow.LayoutOrder = 5
+	inputRow.Size = UDim2.new(0.95, 0, 0, 36)
+	inputRow.BackgroundTransparency = 1
+	inputRow.ZIndex = 15
+	inputRow.Parent = chatP
+
+	local chatInputBox = Instance.new("TextBox")
+	chatInputBox.Name = "RLXInternalChatInput"
+	chatInputBox.Size = UDim2.new(1, -82, 1, 0)
+	chatInputBox.Position = UDim2.new(0, 0, 0, 0)
+	chatInputBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
+	chatInputBox.BackgroundTransparency = 0.18
+	chatInputBox.PlaceholderText = "Sapa sesama pengguna RLX HUB..."
+	chatInputBox.Text = ""
+	chatInputBox.TextXAlignment = Enum.TextXAlignment.Left
+	chatInputBox.Font = Enum.Font.GothamMedium
+	chatInputBox.TextSize = 10
+	chatInputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	chatInputBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
+	chatInputBox.ClearTextOnFocus = false
+	chatInputBox.ZIndex = 16
+	chatInputBox.Parent = inputRow
+	getOrCreateCorner(chatInputBox, UDim.new(0, 6))
+
+	local ciPad = Instance.new("UIPadding")
+	ciPad.PaddingLeft = UDim.new(0, 10)
+	ciPad.PaddingRight = UDim.new(0, 10)
+	ciPad.Parent = chatInputBox
+
+	local ciStroke = Instance.new("UIStroke")
+	ciStroke.Thickness = 1
+	ciStroke.Transparency = 0.55
+	ciStroke.Color = currentThemeColor
+	ciStroke.Parent = chatInputBox
+	table.insert(themeStrokes, ciStroke)
+	attachGradient360(ciStroke, 3.0)
+
+	local sendBtn = Instance.new("TextButton")
+	sendBtn.Name = "RLXInternalChatSend"
+	sendBtn.Size = UDim2.new(0, 74, 1, 0)
+	sendBtn.Position = UDim2.new(1, -74, 0, 0)
+	sendBtn.BackgroundColor3 = currentTabActiveBg
+	sendBtn.BackgroundTransparency = 0.15
+	sendBtn.Text = "KIRIM"
+	sendBtn.Font = Enum.Font.GothamBold
+	sendBtn.TextSize = 10
+	sendBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	sendBtn.ZIndex = 17
+	sendBtn.Parent = inputRow
+	getOrCreateCorner(sendBtn, UDim.new(0, 6))
+	applyReadableTextStyle(sendBtn)
+
+	local sendStroke = Instance.new("UIStroke")
+	sendStroke.Thickness = 1
+	sendStroke.Transparency = 0.35
+	sendStroke.Color = currentThemeColor
+	sendStroke.Parent = sendBtn
+	table.insert(themeStrokes, sendStroke)
+
+	local function readPlayerRlxPacket(plr)
+		if not plr or plr == L then return end
+		if plr:GetAttribute("RLXHubActive") ~= true then return end
+		local packet = plr:GetAttribute("RLXHubChatPacket")
+		if type(packet) ~= "string" or packet == "" then return end
+
+		local msgId, msgText = string.match(packet, "^([^|]+)|(.+)$")
+		if not msgId or not msgText then return end
+		appendChatMessage(plr.UserId, plr.DisplayName, plr.Name, msgText, tostring(plr.UserId) .. ":" .. msgId)
+	end
+
+	local function sendInternalRlxMessage(rawMsg)
+		if sendingLock then return end
+		sendingLock = true
+
+		local msg = sanitizeRlxText(rawMsg)
+		if msg == "" then
+			sendingLock = false
+			return
+		end
+
+		local msgId = tostring(os.clock()) .. "_" .. tostring(math.random(1000, 9999))
+		appendChatMessage(L.UserId, L.DisplayName, L.Name, msg, tostring(L.UserId) .. ":" .. msgId)
+		chatInputBox.Text = ""
+
+		pcall(function()
+			L:SetAttribute("RLXHubActive", true)
+			L:SetAttribute("RLXHubChatPacket", msgId .. "|" .. msg)
+		end)
+
+		task.delay(0.15, function()
+			sendingLock = false
+		end)
+	end
+
+	local function hookRlxPeer(plr)
+		if not plr or plr == L then return end
+		plr:GetAttributeChangedSignal("RLXHubActive"):Connect(function()
+			refreshChatHeader()
+			readPlayerRlxPacket(plr)
+		end)
+		plr:GetAttributeChangedSignal("RLXHubChatPacket"):Connect(function()
+			readPlayerRlxPacket(plr)
+		end)
+		readPlayerRlxPacket(plr)
+	end
+
+	pcall(function()
+		L:SetAttribute("RLXHubActive", true)
+	end)
+
+	for _, plr in ipairs(P:GetPlayers()) do
+		hookRlxPeer(plr)
+	end
+	P.PlayerAdded:Connect(function(plr)
+		hookRlxPeer(plr)
+		refreshChatHeader()
+	end)
+	P.PlayerRemoving:Connect(function()
+		task.defer(refreshChatHeader)
+	end)
 
 	task.spawn(function()
-		while task.wait(0.4) do
+		while task.wait(30) do
 			if not SG.Parent then break end
-			if M.Visible or musicSound.IsPlaying or musicPaused then
-				refreshMusicTimeAndStatus()
+			if (os.clock() - last24hResetClock) >= RESET_24H_SECONDS then
+				clearChatHistory24h()
+				appendChatMessage(L.UserId, L.DisplayName, L.Name, "Riwayat chat direset otomatis (siklus 24 jam).", "auto_reset_24h_" .. tostring(os.clock()))
+			else
+				refreshChatHeader()
 			end
 		end
 	end)
 
-	sBt(muP, "Play Music", function()
-		if musicPaused and musicSound.SoundId ~= "" then
-			musicPaused = false
-			pcall(function() musicSound:Resume() end)
-			refreshMusicTimeAndStatus()
-			return
-		end
-		if customTrackId ~= "" then playTrack(customTrackId, currentPlayingTitle, nil)
-		elseif #musicQueue > 0 then advanceTrack(false)
-		else playByIndex(currentTrackIndex) end
+	sendBtn.Activated:Connect(function()
+		Ck()
+		sendInternalRlxMessage(chatInputBox.Text)
 	end)
 
-	sBt(muP, "Pause / Resume Music", function(_, lbl)
-		if musicSound.IsPlaying then
-			musicPaused = true
-			pcall(function() musicSound:Pause() end)
-			lbl.Text = "<font color='rgb(255,255,255)'><b>Pause / Resume Music (PAUSED)</b></font>"
-		elseif musicPaused then
-			musicPaused = false
-			pcall(function() musicSound:Resume() end)
-			lbl.Text = "<font color='rgb(255,255,255)'><b>Pause / Resume Music (PLAYING)</b></font>"
-		end
-		refreshMusicTimeAndStatus()
-	end)
-
-	sBt(muP, "Stop Music", function()
-		musicPaused = false
-		pcall(function() musicSound:Stop(); musicSound.TimePosition = 0 end)
-		refreshMusicTimeAndStatus()
-	end)
-
-	sBt(muP, "Skip / Next Track", function() advanceTrack(false) end)
-
-	sBt(muP, "Loop Current Track: OFF", function(_, lbl)
-		loopCurrentTrack = not loopCurrentTrack
-		lbl.Text = "<font color='rgb(255,255,255)'><b>Loop Current Track: " .. (loopCurrentTrack and "ON" or "OFF") .. "</b></font>"
-	end)
-
-	sBt(muP, "24H Random Music: OFF", function(_, lbl)
-		random24hEnabled = not random24hEnabled
-		lbl.Text = "<font color='rgb(255,255,255)'><b>24H Random Music: " .. (random24hEnabled and "ON" or "OFF") .. "</b></font>"
-		if random24hEnabled and not musicSound.IsPlaying and not musicPaused then
-			playByIndex(pickRandomIndex())
+	chatInputBox.FocusLost:Connect(function(enterPressed)
+		if enterPressed then
+			Ck()
+			sendInternalRlxMessage(chatInputBox.Text)
 		end
 	end)
 
-	sBt(muP, "Clear Queue", function()
-		musicQueue = {}
-		refreshMusicTimeAndStatus()
-	end)
-
-	cSl(muP, "Music Volume (%)", 0, 100, 60, function(v)
-		pcall(function() musicSound.Volume = v / 100 end)
-	end, "%")
-
-	local customSoundBox = Instance.new("TextBox")
-	customSoundBox.LayoutOrder = 99
-	customSoundBox.Size = UDim2.new(0.95, 0, 0, 34)
-	customSoundBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-	customSoundBox.BackgroundTransparency = 0.18
-	customSoundBox.PlaceholderText = "Masukkan Sound ID lagu bebas..."
-	customSoundBox.Text = ""
-	customSoundBox.TextXAlignment = Enum.TextXAlignment.Center
-	customSoundBox.Font = Enum.Font.GothamMedium
-	customSoundBox.TextSize = 10
-	customSoundBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-	customSoundBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
-	customSoundBox.ZIndex = 16
-	customSoundBox.Parent = muP
-	getOrCreateCorner(customSoundBox, UDim.new(0, 6))
-
-	local csStroke = Instance.new("UIStroke")
-	csStroke.Thickness = 1
-	csStroke.Transparency = 0.55
-	csStroke.Color = currentThemeColor
-	csStroke.Parent = customSoundBox
-	table.insert(themeStrokes, csStroke)
-	attachGradient360(csStroke, 3.0)
-
-	sBt(muP, "Setel Sound ID Bebas", function()
-		local norm = normalizeAssetId(customSoundBox.Text)
-		if norm == "" then ShowNotif("Music", "Masukkan Sound ID dulu"); return end
-		customTrackId = norm
-		playTrack(norm, "DJ ANJAS | Custom (" .. norm .. ")", nil)
-	end)
-
-	musicSound.Ended:Connect(function() advanceTrack(true) end)
-
-	for idx, tr in ipairs(MUSIC_TRACKS) do
-		sBt(muP, tr.title, function()
-			playByIndex(idx)
-		end)
-	end
+	appendChatMessage(L.UserId, L.DisplayName, L.Name, "Halo semua pengguna RLX HUB!", "welcome_self")
 end)
 
 -- ====================================================================
@@ -2202,13 +2503,13 @@ safeRun("CompleteFeatureTabs", function()
 end)
 
 -- ====================================================================
--- URUTAN PASTI SEMUA 12 TAB
+-- URUTAN PASTI SEMUA TAB (INTERNAL CHAT SAJA, TANPA CHAT ROBLOX)
 -- ====================================================================
 safeRun("TabsInit", function()
 	cTb("HOME", "Home")
 	cTb("RULES", "Rules")
 	cTb("MAINSCRIP", "MainScrip")
-	cTb("MUSIC", "Music")
+	cTb("CHAT", "Chat")
 	cTb("PLAYER", "Player")
 	cTb("LIGHTING", "Lighting")
 	cTb("CINEMATIC", "Cinematic")

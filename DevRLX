@@ -93,9 +93,11 @@ local USER_BG_PRESETS = {
 	{ name = "Live BG 1 • 114557874881878", id = "rbxassetid://114557874881878" },
 	{ name = "Live BG 2 • 71023565021240", id = "rbxassetid://71023565021240" },
 	{ name = "Live BG 3 • 112496571025380", id = "rbxassetid://112496571025380" },
+    { name = "Live BG 4 • 100563874222696", id = "rbxassetid://100563874222696" },
+    { name = "Live BG 5 • 97677438134992", id = "rbxassetid://97677438134992" },
 }
 
-local currentBgImage = USER_BG_PRESETS[1].id
+local currentBgImage = USER_BG_PRESETS[4].id
 local currentParticleTextureId = ""
 local activeParticleStyle = "SnowOnly"
 local isHubOpen = false

@@ -1,5 +1,5 @@
 -- ====================================================================
--- RLX HUB - ALL TEXTS CENTERED (INCLUDING TB HEADER, TABS, BUTTONS & INFO)
+-- RLX HUB - UPDATED PATCH (ANTI UICORNER DUP, RESPAWN EMITTER, LOOP & RESET POS)
 -- Developed by AnjaszRelaxz
 -- ====================================================================
 
@@ -37,6 +37,16 @@ local function getCam()
 	return workspace.CurrentCamera
 end
 
+local function getOrCreateCorner(instanceObj, radius)
+	local corner = instanceObj:FindFirstChildOfClass("UICorner")
+	if not corner then
+		corner = Instance.new("UICorner")
+		corner.Parent = instanceObj
+	end
+	corner.CornerRadius = radius or UDim.new(0, 8)
+	return corner
+end
+
 local oldGui = pG:FindFirstChild("RLX_ANJASZ")
 if oldGui then
 	pcall(function() oldGui:Destroy() end)
@@ -67,6 +77,7 @@ local USER_BG_PRESETS = {
 
 local currentBgImage = USER_BG_PRESETS[1].id
 local currentParticleTextureId = ""
+local activeParticleStyle = "SnowOnly"
 local isHubOpen = false
 local uiFallEnabled = true
 local uiFallMode = "Snow"
@@ -291,7 +302,7 @@ local function addLuxuryColorFrame(parent, width, height, xOffset)
 	frameAccent.Active = false
 	frameAccent.ZIndex = (parent.ZIndex or 15) + 1
 	frameAccent.Parent = parent
-	Instance.new("UICorner", frameAccent).CornerRadius = UDim.new(1, 0)
+	getOrCreateCorner(frameAccent, UDim.new(1, 0))
 
 	table.insert(accentColorFrames, frameAccent)
 	return frameAccent
@@ -311,7 +322,7 @@ local function attachFullTabArtwork(parentBtn, imgTrans)
 	bgArt.Active = false
 	bgArt.ZIndex = (parentBtn.ZIndex or 15) + 1
 	bgArt.Parent = parentBtn
-	Instance.new("UICorner", bgArt).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(bgArt, UDim.new(0, 6))
 
 	local scrim = Instance.new("Frame")
 	scrim.Name = "TabTextScrim"
@@ -323,7 +334,7 @@ local function attachFullTabArtwork(parentBtn, imgTrans)
 	scrim.Active = false
 	scrim.ZIndex = (parentBtn.ZIndex or 15) + 2
 	scrim.Parent = parentBtn
-	Instance.new("UICorner", scrim).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(scrim, UDim.new(0, 6))
 
 	table.insert(styledTabImgLabels, { art = bgArt, scrim = scrim })
 	return bgArt, scrim
@@ -353,7 +364,7 @@ local function ShowNotif(title, message)
 			NotifBox.ClipsDescendants = true
 			NotifBox.Active = false
 			NotifBox.Parent = NotifyContainer
-			Instance.new("UICorner", NotifBox).CornerRadius = UDim.new(0, 8)
+			getOrCreateCorner(NotifBox, UDim.new(0, 8))
 
 			addLuxuryColorFrame(NotifBox, 3, 0.72, 5)
 
@@ -429,7 +440,7 @@ M.Position = UDim2.new(0.5, 0, 0.5, 0)
 M.ClipsDescendants = true
 M.ZIndex = 10
 M.Parent = SG
-Instance.new("UICorner", M).CornerRadius = UDim.new(0, 14)
+getOrCreateCorner(M, UDim.new(0, 14))
 
 local BgImg = Instance.new("ImageLabel")
 BgImg.Name = "HubBackgroundImage"
@@ -442,7 +453,7 @@ BgImg.ScaleType = Enum.ScaleType.Crop
 BgImg.Active = false
 BgImg.ZIndex = 11
 BgImg.Parent = M
-Instance.new("UICorner", BgImg).CornerRadius = UDim.new(0, 14)
+getOrCreateCorner(BgImg, UDim.new(0, 14))
 
 local MS = Instance.new("UIStroke")
 MS.Thickness = 1.8
@@ -474,7 +485,7 @@ local function applyFallFlakeStyle(f)
 		f.ui.BackgroundTransparency = 0.35
 		f.ui.BackgroundColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(155, 225, 255))
 		f.ui.Size = UDim2.new(0, 2, 0, math.random(9, 15))
-		Instance.new("UICorner", f.ui).CornerRadius = UDim.new(1, 0)
+		getOrCreateCorner(f.ui, UDim.new(1, 0))
 		f.speedY = math.random(220, 340)
 		f.windSpeed = -26
 		f.swayAmp = 0
@@ -524,7 +535,7 @@ local function applyFallFlakeStyle(f)
 		f.ui.Size = UDim2.new(0, sz, 0, sz)
 		f.ui.BackgroundColor3 = (f.isAccent and currentThemeColor or Color3.fromRGB(240, 255, 248))
 		f.ui.BackgroundTransparency = math.clamp(0.75 - (f.depth * 0.45), 0.25, 0.72)
-		Instance.new("UICorner", f.ui).CornerRadius = UDim.new(1, 0)
+		getOrCreateCorner(f.ui, UDim.new(1, 0))
 		f.speedY = (14 + f.depth * 28) * (math.random(85, 115) / 100)
 		f.windSpeed = math.random(-9, 9) * f.depth
 		f.swayAmp = (6 + f.depth * 14)
@@ -624,7 +635,7 @@ Tg.AutoButtonColor = true
 Tg.Visible = true
 Tg.ZIndex = 25
 Tg.Parent = SG
-Instance.new("UICorner", Tg).CornerRadius = UDim.new(0, 8)
+getOrCreateCorner(Tg, UDim.new(0, 8))
 addLuxuryColorFrame(Tg, 3, 0.65, 5)
 attachFullTabArtwork(Tg, 0.45)
 
@@ -770,6 +781,12 @@ R.RenderStepped:Connect(function()
 end)
 
 local userMovedMainHub = false
+local function resetMainHubPos()
+	userMovedMainHub = false
+	M.AnchorPoint = Vector2.new(0.5, 0.5)
+	M.Position = UDim2.new(0.5, 0, 0.5, 0)
+end
+
 local function uL()
 	safeRun("AutoLayout", function()
 		local cam = getCam()
@@ -834,7 +851,7 @@ Sb.CanvasSize = UDim2.new(0, 0, 0, 0)
 Sb.Active = true
 Sb.ZIndex = 14
 Sb.Parent = M
-Instance.new("UICorner", Sb).CornerRadius = UDim.new(0, 8)
+getOrCreateCorner(Sb, UDim.new(0, 8))
 registerResponsiveFrame(Sb, 0.25)
 
 local sLy = Instance.new("UIListLayout")
@@ -939,7 +956,7 @@ local function cTb(t, n)
 	b.ClipsDescendants = true
 	b.ZIndex = 16
 	b.Parent = Sb
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(b, UDim.new(0, 6))
 
 	local colorBar = addLuxuryColorFrame(b, 3, 0.7, 4)
 	colorBar.BackgroundTransparency = 0.45
@@ -1017,7 +1034,7 @@ local function sBt(parent, text, callback)
 	b.ClipsDescendants = true
 	b.ZIndex = 16
 	b.Parent = parent
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(b, UDim.new(0, 6))
 	addLuxuryColorFrame(b, 3, 0.65, 5)
 	attachFullTabArtwork(b, 0.42)
 	registerResponsiveFrame(b, 0.18)
@@ -1065,7 +1082,7 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	holder.BackgroundTransparency = 0.18
 	holder.ZIndex = 15
 	holder.Parent = parent
-	Instance.new("UICorner", holder).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(holder, UDim.new(0, 6))
 	addLuxuryColorFrame(holder, 3, 0.68, 5)
 	registerResponsiveFrame(holder, 0.18)
 
@@ -1100,7 +1117,7 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	track.Active = true
 	track.ZIndex = 16
 	track.Parent = holder
-	Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+	getOrCreateCorner(track, UDim.new(1, 0))
 
 	local ratioInit = math.clamp((curVal - minVal) / math.max(maxVal - minVal, 0.0001), 0, 1)
 	local fill = Instance.new("Frame")
@@ -1109,7 +1126,7 @@ local function cSl(parent, labelText, minVal, maxVal, defaultVal, callback, suff
 	fill.Active = false
 	fill.ZIndex = 17
 	fill.Parent = track
-	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+	getOrCreateCorner(fill, UDim.new(1, 0))
 	table.insert(accentColorFrames, fill)
 	attachGradient360(fill, 2.6)
 
@@ -1158,7 +1175,7 @@ safeRun("HomeRulesMainScrip", function()
 	Pr.BackgroundTransparency = 0.18
 	Pr.ZIndex = 15
 	Pr.Parent = hP
-	Instance.new("UICorner", Pr).CornerRadius = UDim.new(0, 8)
+	getOrCreateCorner(Pr, UDim.new(0, 8))
 	addLuxuryColorFrame(Pr, 3, 0.75, 5)
 	registerResponsiveFrame(Pr, 0.18)
 
@@ -1178,7 +1195,7 @@ safeRun("HomeRulesMainScrip", function()
 	Av.Active = false
 	Av.ZIndex = 16
 	Av.Parent = Pr
-	Instance.new("UICorner", Av).CornerRadius = UDim.new(1, 0)
+	getOrCreateCorner(Av, UDim.new(1, 0))
 	pcall(function()
 		Av.Image = P:GetUserThumbnailAsync(L.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
 	end)
@@ -1243,7 +1260,7 @@ safeRun("HomeRulesMainScrip", function()
 	sInfo.BackgroundTransparency = 0.18
 	sInfo.ZIndex = 15
 	sInfo.Parent = hP
-	Instance.new("UICorner", sInfo).CornerRadius = UDim.new(0, 8)
+	getOrCreateCorner(sInfo, UDim.new(0, 8))
 	addLuxuryColorFrame(sInfo, 3, 0.72, 5)
 	registerResponsiveFrame(sInfo, 0.18)
 
@@ -1296,7 +1313,7 @@ safeRun("HomeRulesMainScrip", function()
 		row.BackgroundTransparency = 0.18
 		row.ZIndex = 15
 		row.Parent = rP
-		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+		getOrCreateCorner(row, UDim.new(0, 6))
 		addLuxuryColorFrame(row, 3, 0.65, 5)
 		registerResponsiveFrame(row, 0.18)
 
@@ -1342,7 +1359,7 @@ safeRun("HomeRulesMainScrip", function()
 	sB.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	sB.ZIndex = 16
 	sB.Parent = mP
-	Instance.new("UICorner", sB).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(sB, UDim.new(0, 6))
 
 	local sbStroke = Instance.new("UIStroke")
 	sbStroke.Thickness = 1
@@ -1383,7 +1400,7 @@ safeRun("HomeRulesMainScrip", function()
 end)
 
 -- ====================================================================
--- 4. MUSIC TAB
+-- 4. MUSIC TAB (DENGAN LOOP CURRENT TRACK)
 -- ====================================================================
 safeRun("MusicTab", function()
 	local musicSound = Instance.new("Sound")
@@ -1410,6 +1427,7 @@ safeRun("MusicTab", function()
 
 	local musicQueue = {}
 	local random24hEnabled = false
+	local loopCurrentTrack = false
 	local musicPaused = false
 	local currentTrackIndex = 1
 	local currentPlayingTitle = MUSIC_TRACKS[1].title
@@ -1422,7 +1440,7 @@ safeRun("MusicTab", function()
 	nowPlayingCard.BackgroundTransparency = 0.18
 	nowPlayingCard.ZIndex = 15
 	nowPlayingCard.Parent = muP
-	Instance.new("UICorner", nowPlayingCard).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(nowPlayingCard, UDim.new(0, 6))
 	addLuxuryColorFrame(nowPlayingCard, 3, 0.72, 5)
 	registerResponsiveFrame(nowPlayingCard, 0.18)
 
@@ -1521,6 +1539,14 @@ safeRun("MusicTab", function()
 	end
 
 	local function advanceTrack(isAutoEnded)
+		if isAutoEnded and loopCurrentTrack and musicSound.SoundId ~= "" then
+			pcall(function()
+				musicSound.TimePosition = 0
+				musicSound:Play()
+			end)
+			refreshMusicTimeAndStatus()
+			return
+		end
 		if #musicQueue > 0 then
 			local nextItem = table.remove(musicQueue, 1)
 			customTrackId = nextItem.id
@@ -1579,6 +1605,11 @@ safeRun("MusicTab", function()
 
 	sBt(muP, "Skip / Next Track", function() advanceTrack(false) end)
 
+	sBt(muP, "Loop Current Track: OFF", function(_, lbl)
+		loopCurrentTrack = not loopCurrentTrack
+		lbl.Text = "<font color='rgb(255,255,255)'><b>Loop Current Track: " .. (loopCurrentTrack and "ON" or "OFF") .. "</b></font>"
+	end)
+
 	sBt(muP, "24H Random Music: OFF", function(_, lbl)
 		random24hEnabled = not random24hEnabled
 		lbl.Text = "<font color='rgb(255,255,255)'><b>24H Random Music: " .. (random24hEnabled and "ON" or "OFF") .. "</b></font>"
@@ -1610,7 +1641,7 @@ safeRun("MusicTab", function()
 	customSoundBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	customSoundBox.ZIndex = 16
 	customSoundBox.Parent = muP
-	Instance.new("UICorner", customSoundBox).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(customSoundBox, UDim.new(0, 6))
 
 	local csStroke = Instance.new("UIStroke")
 	csStroke.Thickness = 1
@@ -1813,8 +1844,8 @@ safeRun("CompleteFeatureTabs", function()
 	end)
 	sBt(vP, "Reset Visual (Semula)", resetVisuals)
 
-	-- PARTICLES
-	local activeParticleStyle, charEmitter = "SnowOnly", nil
+	-- PARTICLES + AUTO RESPAWN EMITTER
+	local charEmitter = nil
 	local flashOverlay = Instance.new("Frame", M)
 	flashOverlay.Name = "LightningFlashOverlay"
 	flashOverlay.Size = UDim2.new(1, 0, 1, 0)
@@ -1840,6 +1871,7 @@ safeRun("CompleteFeatureTabs", function()
 	end
 
 	local function attachCharacterEmitter(textureId, isLove)
+		clearCharEmitter()
 		local root = L.Character and (L.Character:FindFirstChild("HumanoidRootPart") or L.Character:FindFirstChildWhichIsA("BasePart"))
 		if not root then return end
 		local pe = Instance.new("ParticleEmitter", root)
@@ -1856,6 +1888,23 @@ safeRun("CompleteFeatureTabs", function()
 		pe.SpreadAngle = Vector2.new(360, 360)
 		charEmitter = pe
 	end
+
+	local function syncCharacterEmitterForActiveStyle()
+		if activeParticleStyle == "LeafDrift" then
+			attachCharacterEmitter(LEAF_PARTICLE_ASSET, false)
+		elseif activeParticleStyle == "LoveDrift" then
+			attachCharacterEmitter(LOVE_PARTICLE_ASSET, true)
+		elseif activeParticleStyle == "Custom ID" or activeParticleStyle == "Aura Ring" or activeParticleStyle == "Sparkle Dust" or activeParticleStyle == "Firefly Drift" then
+			attachCharacterEmitter(currentParticleTextureId, false)
+		else
+			clearCharEmitter()
+		end
+	end
+
+	L.CharacterAdded:Connect(function()
+		task.wait(0.35)
+		syncCharacterEmitterForActiveStyle()
+	end)
 
 	local function applyParticleStyle(styleName)
 		activeParticleStyle = styleName
@@ -1920,7 +1969,7 @@ safeRun("CompleteFeatureTabs", function()
 	customParticleInput.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	customParticleInput.ZIndex = 16
 	customParticleInput.Parent = ptP
-	Instance.new("UICorner", customParticleInput).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(customParticleInput, UDim.new(0, 6))
 
 	sBt(ptP, "Apply Custom Particle ID", function()
 		local norm = normalizeAssetId(customParticleInput.Text)
@@ -1937,7 +1986,7 @@ safeRun("CompleteFeatureTabs", function()
 	autoPrevCard.BackgroundTransparency = 0.18
 	autoPrevCard.ZIndex = 15
 	autoPrevCard.Parent = uiImgP
-	Instance.new("UICorner", autoPrevCard).CornerRadius = UDim.new(0, 8)
+	getOrCreateCorner(autoPrevCard, UDim.new(0, 8))
 	addLuxuryColorFrame(autoPrevCard, 3, 0.75, 5)
 	registerResponsiveFrame(autoPrevCard, 0.18)
 
@@ -1960,7 +2009,7 @@ safeRun("CompleteFeatureTabs", function()
 	autoPrevThumb.Active = false
 	autoPrevThumb.ZIndex = 16
 	autoPrevThumb.Parent = autoPrevCard
-	Instance.new("UICorner", autoPrevThumb).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(autoPrevThumb, UDim.new(0, 6))
 
 	local autoPrevIdLbl = Instance.new("TextLabel")
 	autoPrevIdLbl.Size = UDim2.new(1, -126, 0, 18)
@@ -2079,7 +2128,7 @@ safeRun("CompleteFeatureTabs", function()
 	customBgInput.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
 	customBgInput.ZIndex = 16
 	customBgInput.Parent = uiImgP
-	Instance.new("UICorner", customBgInput).CornerRadius = UDim.new(0, 6)
+	getOrCreateCorner(customBgInput, UDim.new(0, 6))
 
 	customBgInput:GetPropertyChangedSignal("Text"):Connect(function()
 		local norm = normalizeAssetId(customBgInput.Text)
@@ -2117,6 +2166,10 @@ safeRun("CompleteFeatureTabs", function()
 	sBt(sToolsP, "Rejoin Server", function()
 		if #P:GetPlayers() <= 1 then TS_Svc:Teleport(game.PlaceId, L)
 		else TS_Svc:TeleportToPlaceInstance(game.PlaceId, game.JobId, L) end
+	end)
+	sBt(sToolsP, "Reset Hub Position (Center)", function()
+		resetMainHubPos()
+		ShowNotif("Tools", "Hub Position Centered!")
 	end)
 	sBt(sToolsP, "Snow Particles: ON", function(_, lbl)
 		if uiFallEnabled then setFallMode("None"); lbl.Text = "<font color='rgb(255,255,255)'><b>Snow Particles: OFF</b></font>"

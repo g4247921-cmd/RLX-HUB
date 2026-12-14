@@ -1,6 +1,6 @@
 -- ====================================================================
--- RLX HUB - INTERNAL RLX CHAT ONLY (NO ROBLOX CHAT, AUTO DETECT & AVA)
--- Auto Role [DEVELOPER], Search + 24h Reset, & Dev Chat Log
+-- RLX HUB - FULL SCRIPT UPDATE (NO CHAT TAB, BG 1-5, BUG FIXES)
+-- Developer by Anjaszrelaxz
 -- ====================================================================
 
 local function safeRun(name, fn)
@@ -53,32 +53,12 @@ if oldGui then
 end
 
 -- ====================================================================
--- KONFIGURASI TEMA, ROLE & ASSET
+-- KONFIGURASI TEMA & ASSET
 -- ====================================================================
 local currentThemeColor = Color3.fromRGB(0, 230, 118)
 local currentAccentGreen = Color3.fromRGB(0, 230, 118)
 local currentTabActiveBg = Color3.fromRGB(16, 78, 48)
 local currentButtonHoverBg = Color3.fromRGB(18, 62, 40)
-
-local DEVELOPER_USERNAMES = {
-	["anjasbackup6"] = true,
-	["anjaszrelaxz"] = true,
-}
-
-local function normalizeUsername(userName)
-	return string.lower(string.match(tostring(userName or ""), "^%s*(.-)%s*$") or "")
-end
-
-local function isDevUser(userName)
-	return DEVELOPER_USERNAMES[normalizeUsername(userName)] == true
-end
-
-local function getSpecialRoleBadge(userName)
-	if isDevUser(userName) then
-		return "DEVELOPER"
-	end
-	return nil
-end
 
 local frameTransparencyPct = 20
 local bgImageTransparencyPct = 15
@@ -93,11 +73,11 @@ local USER_BG_PRESETS = {
 	{ name = "Live BG 1 • 114557874881878", id = "rbxassetid://114557874881878" },
 	{ name = "Live BG 2 • 71023565021240", id = "rbxassetid://71023565021240" },
 	{ name = "Live BG 3 • 112496571025380", id = "rbxassetid://112496571025380" },
-    { name = "Live BG 4 • 100563874222696", id = "rbxassetid://100563874222696" },
-    { name = "Live BG 5 • 97677438134992", id = "rbxassetid://97677438134992" },
+	{ name = "Live BG 4 • 100563874222696", id = "rbxassetid://100563874222696" },
+	{ name = "Live BG 5 • 97677438134992", id = "rbxassetid://97677438134992" },
 }
 
-local currentBgImage = USER_BG_PRESETS[4].id
+local currentBgImage = USER_BG_PRESETS[1].id
 local currentParticleTextureId = ""
 local activeParticleStyle = "SnowOnly"
 local isHubOpen = false
@@ -1020,7 +1000,6 @@ end
 local hP = cPg("Home")
 local rP = cPg("Rules")
 local mP = cPg("MainScrip")
-local chatP = cPg("Chat")
 local pP = cPg("Player")
 local lP = cPg("Lighting")
 local cP = cPg("Cinematic")
@@ -1031,12 +1010,16 @@ local sToolsP = cPg("ServerTools")
 local thP = cPg("Themes")
 
 local btnOrderMap = {}
-local function sBt(parent, text, callback)
+local function sBt(parent, text, callback, customOrder)
 	local key = tostring(parent)
-	btnOrderMap[key] = (btnOrderMap[key] or 0) + 1
+	if customOrder then
+		btnOrderMap[key] = math.max(btnOrderMap[key] or 0, customOrder)
+	else
+		btnOrderMap[key] = (btnOrderMap[key] or 0) + 1
+	end
 
 	local b = Instance.new("TextButton")
-	b.LayoutOrder = btnOrderMap[key]
+	b.LayoutOrder = customOrder or btnOrderMap[key]
 	b.Size = UDim2.new(0.95, 0, 0, 34)
 	b.BackgroundColor3 = Color3.fromRGB(15, 24, 20)
 	b.BackgroundTransparency = 0.18
@@ -1412,569 +1395,9 @@ safeRun("HomeRulesMainScrip", function()
 end)
 
 -- ====================================================================
--- 4. RLX HUB INTERNAL CHAT ONLY (AUTO DETECT, 24H RESET, SEARCH & DEV LOG)
--- ====================================================================
-safeRun("RLXChatTab", function()
-	local RESET_24H_SECONDS = 24 * 60 * 60
-	local last24hResetClock = os.clock()
-
-	local seenMessageKeys = {}
-	local chatOrder = 0
-	local avatarCache = {}
-	local messageEntries = {}
-	local devLogLines = {}
-	local currentSearchQuery = ""
-	local sendingLock = false
-	local localIsDev = isDevUser(L.Name)
-
-	local function getHeadshotUrl(userId)
-		if avatarCache[userId] then
-			return avatarCache[userId]
-		end
-		local url = ""
-		pcall(function()
-			url = P:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-		end)
-		if url and url ~= "" then
-			avatarCache[userId] = url
-		end
-		return url
-	end
-
-	local function getDetectedRlxUsers()
-		local list = {}
-		for _, plr in ipairs(P:GetPlayers()) do
-			if plr == L or plr:GetAttribute("RLXHubActive") == true then
-				table.insert(list, plr)
-			end
-		end
-		return list
-	end
-
-	local function sanitizeRlxText(raw)
-		local s = tostring(raw or "")
-		s = string.gsub(s, "[\r\n]+", " ")
-		s = string.match(s, "^%s*(.-)%s*$") or ""
-		if #s > 180 then
-			s = string.sub(s, 1, 180)
-		end
-		return s
-	end
-
-	local function formatRemaining24h()
-		local rem = math.max(0, RESET_24H_SECONDS - (os.clock() - last24hResetClock))
-		local hrs = math.floor(rem / 3600)
-		local mins = math.floor((rem % 3600) / 60)
-		return string.format("%02dj %02dm", hrs, mins)
-	end
-
-	-- Banner info auto-detect user & timer reset 24 jam
-	local chatBanner = Instance.new("Frame")
-	chatBanner.LayoutOrder = 1
-	chatBanner.Size = UDim2.new(0.95, 0, 0, 44)
-	chatBanner.BackgroundColor3 = Color3.fromRGB(14, 24, 19)
-	chatBanner.BackgroundTransparency = 0.18
-	chatBanner.ZIndex = 15
-	chatBanner.Parent = chatP
-	getOrCreateCorner(chatBanner, UDim.new(0, 8))
-	addLuxuryColorFrame(chatBanner, 3, 0.72, 5)
-	registerResponsiveFrame(chatBanner, 0.18)
-
-	local cbStroke = Instance.new("UIStroke")
-	cbStroke.Thickness = 1
-	cbStroke.Transparency = 0.6
-	cbStroke.Color = currentThemeColor
-	cbStroke.Parent = chatBanner
-	table.insert(themeStrokes, cbStroke)
-	attachGradient360(cbStroke, 3.2)
-
-	local chatHeaderLbl = Instance.new("TextLabel")
-	chatHeaderLbl.Size = UDim2.new(1, 0, 1, 0)
-	chatHeaderLbl.Position = UDim2.new(0, 0, 0, 0)
-	chatHeaderLbl.BackgroundTransparency = 1
-	chatHeaderLbl.RichText = true
-	chatHeaderLbl.Font = Enum.Font.GothamBold
-	chatHeaderLbl.TextSize = 9
-	chatHeaderLbl.TextXAlignment = Enum.TextXAlignment.Center
-	chatHeaderLbl.TextYAlignment = Enum.TextYAlignment.Center
-	chatHeaderLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	chatHeaderLbl.Active = false
-	chatHeaderLbl.ZIndex = 16
-	chatHeaderLbl.Parent = chatBanner
-	applyReadableTextStyle(chatHeaderLbl)
-	attachGradient360(chatHeaderLbl, 3.5)
-
-	local function refreshChatHeader()
-		local n = #getDetectedRlxUsers()
-		chatHeaderLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>RLX CHAT</b></font>  <font color='rgb(220,245,232)'>|  " .. n .. " User  |  Reset 24j: " .. formatRemaining24h() .. "</font>"
-	end
-	refreshChatHeader()
-	registerThemeText(chatHeaderLbl, function()
-		refreshChatHeader()
-		return chatHeaderLbl.Text
-	end)
-
-	-- Baris pencarian chat (+ tombol LOG CHAT khusus USN Dev)
-	local searchRow = Instance.new("Frame")
-	searchRow.LayoutOrder = 2
-	searchRow.Size = UDim2.new(0.95, 0, 0, 30)
-	searchRow.BackgroundTransparency = 1
-	searchRow.ZIndex = 15
-	searchRow.Parent = chatP
-
-	local searchBox = Instance.new("TextBox")
-	searchBox.Name = "RLXChatSearchBox"
-	searchBox.Size = localIsDev and UDim2.new(1, -82, 1, 0) or UDim2.new(1, 0, 1, 0)
-	searchBox.Position = UDim2.new(0, 0, 0, 0)
-	searchBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-	searchBox.BackgroundTransparency = 0.18
-	searchBox.PlaceholderText = "Cari pesan atau username..."
-	searchBox.Text = ""
-	searchBox.TextXAlignment = Enum.TextXAlignment.Left
-	searchBox.Font = Enum.Font.GothamMedium
-	searchBox.TextSize = 10
-	searchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-	searchBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
-	searchBox.ClearTextOnFocus = false
-	searchBox.ZIndex = 16
-	searchBox.Parent = searchRow
-	getOrCreateCorner(searchBox, UDim.new(0, 6))
-
-	local sbPad = Instance.new("UIPadding")
-	sbPad.PaddingLeft = UDim.new(0, 10)
-	sbPad.PaddingRight = UDim.new(0, 10)
-	sbPad.Parent = searchBox
-
-	local sbStroke = Instance.new("UIStroke")
-	sbStroke.Thickness = 1
-	sbStroke.Transparency = 0.55
-	sbStroke.Color = currentThemeColor
-	sbStroke.Parent = searchBox
-	table.insert(themeStrokes, sbStroke)
-
-	local devLogDrawer = nil
-	local devLogScroll = nil
-	local devLogText = nil
-
-	if localIsDev then
-		local devLogBtn = Instance.new("TextButton")
-		devLogBtn.Name = "DevChatLogBtn"
-		devLogBtn.Size = UDim2.new(0, 76, 1, 0)
-		devLogBtn.Position = UDim2.new(1, -76, 0, 0)
-		devLogBtn.BackgroundColor3 = currentTabActiveBg
-		devLogBtn.BackgroundTransparency = 0.15
-		devLogBtn.Text = "DEV LOG"
-		devLogBtn.Font = Enum.Font.GothamBold
-		devLogBtn.TextSize = 9
-		devLogBtn.TextColor3 = Color3.fromRGB(255, 210, 75)
-		devLogBtn.ZIndex = 17
-		devLogBtn.Parent = searchRow
-		getOrCreateCorner(devLogBtn, UDim.new(0, 6))
-		applyReadableTextStyle(devLogBtn)
-
-		local dlStroke = Instance.new("UIStroke")
-		dlStroke.Thickness = 1
-		dlStroke.Transparency = 0.35
-		dlStroke.Color = Color3.fromRGB(255, 210, 75)
-		dlStroke.Parent = devLogBtn
-
-		devLogDrawer = Instance.new("Frame")
-		devLogDrawer.Name = "DevOnlyLogDrawer"
-		devLogDrawer.LayoutOrder = 3
-		devLogDrawer.Size = UDim2.new(0.95, 0, 0, 74)
-		devLogDrawer.BackgroundColor3 = Color3.fromRGB(14, 22, 18)
-		devLogDrawer.BackgroundTransparency = 0.16
-		devLogDrawer.Visible = false
-		devLogDrawer.ZIndex = 16
-		devLogDrawer.Parent = chatP
-		getOrCreateCorner(devLogDrawer, UDim.new(0, 7))
-
-		local ddStroke = Instance.new("UIStroke")
-		ddStroke.Thickness = 1
-		ddStroke.Transparency = 0.45
-		ddStroke.Color = Color3.fromRGB(255, 210, 75)
-		ddStroke.Parent = devLogDrawer
-
-		devLogScroll = Instance.new("ScrollingFrame")
-		devLogScroll.Size = UDim2.new(1, -12, 1, -10)
-		devLogScroll.Position = UDim2.new(0, 6, 0, 5)
-		devLogScroll.BackgroundTransparency = 1
-		devLogScroll.ScrollBarThickness = 2
-		devLogScroll.ScrollBarImageColor3 = Color3.fromRGB(255, 210, 75)
-		devLogScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		devLogScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-		devLogScroll.ZIndex = 17
-		devLogScroll.Parent = devLogDrawer
-
-		devLogText = Instance.new("TextLabel")
-		devLogText.Size = UDim2.new(1, -4, 0, 0)
-		devLogText.AutomaticSize = Enum.AutomaticSize.Y
-		devLogText.BackgroundTransparency = 1
-		devLogText.Text = "[DEV LOG] Menunggu aktivitas chat..."
-		devLogText.TextColor3 = Color3.fromRGB(235, 245, 238)
-		devLogText.Font = Enum.Font.Code
-		devLogText.TextSize = 9
-		devLogText.TextWrapped = true
-		devLogText.TextXAlignment = Enum.TextXAlignment.Left
-		devLogText.TextYAlignment = Enum.TextYAlignment.Top
-		devLogText.ZIndex = 18
-		devLogText.Parent = devLogScroll
-
-		devLogBtn.Activated:Connect(function()
-			Ck()
-			devLogDrawer.Visible = not devLogDrawer.Visible
-		end)
-	end
-
-	local function refreshDevLogText()
-		if not localIsDev or not devLogText then return end
-		if #devLogLines == 0 then
-			devLogText.Text = "[DEV LOG] Belum ada log chat tercatat."
-		else
-			devLogText.Text = table.concat(devLogLines, "\n")
-		end
-	end
-
-	local function applySearchFilter()
-		local q = string.lower(string.match(currentSearchQuery, "^%s*(.-)%s*$") or "")
-		for _, entry in ipairs(messageEntries) do
-			if entry.frame and entry.frame.Parent then
-				if q == "" then
-					entry.frame.Visible = true
-				else
-					local hit = (string.find(entry.searchBlob, q, 1, true) ~= nil)
-					entry.frame.Visible = hit
-				end
-			end
-		end
-	end
-
-	searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-		currentSearchQuery = searchBox.Text
-		applySearchFilter()
-	end)
-
-	local chatLogBox = Instance.new("ScrollingFrame")
-	chatLogBox.Name = "RLXChatMessageList"
-	chatLogBox.LayoutOrder = 4
-	chatLogBox.Size = UDim2.new(0.95, 0, 0, 128)
-	chatLogBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-	chatLogBox.BackgroundTransparency = 0.22
-	chatLogBox.BorderSizePixel = 0
-	chatLogBox.ScrollBarThickness = 3
-	chatLogBox.ScrollBarImageColor3 = currentThemeColor
-	chatLogBox.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
-	chatLogBox.ScrollingDirection = Enum.ScrollingDirection.Y
-	chatLogBox.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	chatLogBox.CanvasSize = UDim2.new(0, 0, 0, 0)
-	chatLogBox.Active = true
-	chatLogBox.ZIndex = 15
-	chatLogBox.Parent = chatP
-	getOrCreateCorner(chatLogBox, UDim.new(0, 8))
-	registerResponsiveFrame(chatLogBox, 0.22)
-
-	local logStroke = Instance.new("UIStroke")
-	logStroke.Thickness = 1
-	logStroke.Transparency = 0.55
-	logStroke.Color = currentThemeColor
-	logStroke.Parent = chatLogBox
-	table.insert(themeStrokes, logStroke)
-	attachGradient360(logStroke, 3.2)
-
-	local logLayout = Instance.new("UIListLayout")
-	logLayout.Padding = UDim.new(0, 6)
-	logLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	logLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	logLayout.Parent = chatLogBox
-
-	local logPad = Instance.new("UIPadding")
-	logPad.PaddingTop = UDim.new(0, 6)
-	logPad.PaddingBottom = UDim.new(0, 8)
-	logPad.PaddingLeft = UDim.new(0, 6)
-	logPad.PaddingRight = UDim.new(0, 6)
-	logPad.Parent = chatLogBox
-
-	local function scrollChatToBottom()
-		task.defer(function()
-			pcall(function()
-				local maxY = math.max(0, chatLogBox.AbsoluteCanvasSize.Y - chatLogBox.AbsoluteWindowSize.Y)
-				chatLogBox.CanvasPosition = Vector2.new(0, maxY + 40)
-			end)
-		end)
-	end
-
-	local function clearChatHistory24h()
-		seenMessageKeys = {}
-		chatOrder = 0
-		messageEntries = {}
-		if localIsDev then
-			devLogLines = {}
-			refreshDevLogText()
-		end
-		for _, child in ipairs(chatLogBox:GetChildren()) do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		last24hResetClock = os.clock()
-		refreshChatHeader()
-	end
-
-	local function appendChatMessage(userId, displayName, userName, messageText, msgId)
-		local cleanMsg = sanitizeRlxText(messageText)
-		if cleanMsg == "" then return end
-
-		local key = tostring(msgId or (tostring(userId) .. ":" .. cleanMsg))
-		if seenMessageKeys[key] then return end
-		seenMessageKeys[key] = true
-
-		chatOrder = chatOrder + 1
-
-		local nickText = tostring(displayName or userName or "RLX User")
-		local handleText = tostring(userName or "")
-		local roleBadge = getSpecialRoleBadge(handleText)
-
-		if localIsDev then
-			local stamp = os.date("%H:%M:%S")
-			local rolePrefix = roleBadge and ("[" .. roleBadge .. "] ") or ""
-			table.insert(devLogLines, string.format("[%s] %s@%s (%s): %s", stamp, rolePrefix, handleText, nickText, cleanMsg))
-			if #devLogLines > 120 then
-				table.remove(devLogLines, 1)
-			end
-			refreshDevLogText()
-		end
-
-		local bubble = Instance.new("Frame")
-		bubble.Name = "ChatMsg_" .. chatOrder
-		bubble.LayoutOrder = chatOrder
-		bubble.Size = UDim2.new(1, -6, 0, 50)
-		bubble.BackgroundColor3 = Color3.fromRGB(16, 28, 22)
-		bubble.BackgroundTransparency = 0.18
-		bubble.ZIndex = 16
-		bubble.Parent = chatLogBox
-		getOrCreateCorner(bubble, UDim.new(0, 7))
-
-		local bStroke = Instance.new("UIStroke")
-		bStroke.Thickness = 1
-		bStroke.Transparency = 0.65
-		bStroke.Color = currentThemeColor
-		bStroke.Parent = bubble
-		table.insert(themeStrokes, bStroke)
-
-		local ava = Instance.new("ImageLabel")
-		ava.Size = UDim2.new(0, 34, 0, 34)
-		ava.Position = UDim2.new(0, 8, 0.5, -17)
-		ava.BackgroundColor3 = Color3.fromRGB(24, 38, 31)
-		ava.Image = getHeadshotUrl(tonumber(userId) or L.UserId)
-		ava.ScaleType = Enum.ScaleType.Crop
-		ava.Active = false
-		ava.ZIndex = 17
-		ava.Parent = bubble
-		getOrCreateCorner(ava, UDim.new(1, 0))
-
-		local nickLbl = Instance.new("TextLabel")
-		nickLbl.Size = UDim2.new(1, -54, 0, 16)
-		nickLbl.Position = UDim2.new(0, 48, 0, 5)
-		nickLbl.BackgroundTransparency = 1
-		nickLbl.RichText = true
-		local roleTag = ""
-		if roleBadge then
-			roleTag = "  <font color='rgb(255,210,75)'><b>[" .. roleBadge .. "]</b></font>"
-		end
-		nickLbl.Text = "<font color='rgb(" .. toRgbStr(currentThemeColor) .. ")'><b>" .. nickText .. "</b></font>  <font color='rgb(175,205,190)'>@" .. handleText .. "</font>" .. roleTag
-		nickLbl.Font = Enum.Font.GothamBold
-		nickLbl.TextSize = 10
-		nickLbl.TextXAlignment = Enum.TextXAlignment.Left
-		nickLbl.TextTruncate = Enum.TextTruncate.AtEnd
-		nickLbl.Active = false
-		nickLbl.ZIndex = 17
-		nickLbl.Parent = bubble
-		applyReadableTextStyle(nickLbl)
-
-		local msgLbl = Instance.new("TextLabel")
-		msgLbl.Size = UDim2.new(1, -54, 0, 22)
-		msgLbl.Position = UDim2.new(0, 48, 0, 22)
-		msgLbl.BackgroundTransparency = 1
-		msgLbl.Text = cleanMsg
-		msgLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		msgLbl.Font = Enum.Font.GothamMedium
-		msgLbl.TextSize = 10
-		msgLbl.TextWrapped = true
-		msgLbl.TextXAlignment = Enum.TextXAlignment.Left
-		msgLbl.TextYAlignment = Enum.TextYAlignment.Top
-		msgLbl.Active = false
-		msgLbl.ZIndex = 17
-		msgLbl.Parent = bubble
-		applyReadableTextStyle(msgLbl)
-
-		local searchBlob = string.lower(nickText .. " " .. handleText .. " " .. cleanMsg)
-		table.insert(messageEntries, {
-			frame = bubble,
-			searchBlob = searchBlob
-		})
-
-		local q = string.lower(string.match(currentSearchQuery, "^%s*(.-)%s*$") or "")
-		if q ~= "" then
-			bubble.Visible = (string.find(searchBlob, q, 1, true) ~= nil)
-		end
-
-		scrollChatToBottom()
-	end
-
-	local inputRow = Instance.new("Frame")
-	inputRow.LayoutOrder = 5
-	inputRow.Size = UDim2.new(0.95, 0, 0, 36)
-	inputRow.BackgroundTransparency = 1
-	inputRow.ZIndex = 15
-	inputRow.Parent = chatP
-
-	local chatInputBox = Instance.new("TextBox")
-	chatInputBox.Name = "RLXInternalChatInput"
-	chatInputBox.Size = UDim2.new(1, -82, 1, 0)
-	chatInputBox.Position = UDim2.new(0, 0, 0, 0)
-	chatInputBox.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
-	chatInputBox.BackgroundTransparency = 0.18
-	chatInputBox.PlaceholderText = "Sapa sesama pengguna RLX HUB..."
-	chatInputBox.Text = ""
-	chatInputBox.TextXAlignment = Enum.TextXAlignment.Left
-	chatInputBox.Font = Enum.Font.GothamMedium
-	chatInputBox.TextSize = 10
-	chatInputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-	chatInputBox.PlaceholderColor3 = Color3.fromRGB(155, 190, 172)
-	chatInputBox.ClearTextOnFocus = false
-	chatInputBox.ZIndex = 16
-	chatInputBox.Parent = inputRow
-	getOrCreateCorner(chatInputBox, UDim.new(0, 6))
-
-	local ciPad = Instance.new("UIPadding")
-	ciPad.PaddingLeft = UDim.new(0, 10)
-	ciPad.PaddingRight = UDim.new(0, 10)
-	ciPad.Parent = chatInputBox
-
-	local ciStroke = Instance.new("UIStroke")
-	ciStroke.Thickness = 1
-	ciStroke.Transparency = 0.55
-	ciStroke.Color = currentThemeColor
-	ciStroke.Parent = chatInputBox
-	table.insert(themeStrokes, ciStroke)
-	attachGradient360(ciStroke, 3.0)
-
-	local sendBtn = Instance.new("TextButton")
-	sendBtn.Name = "RLXInternalChatSend"
-	sendBtn.Size = UDim2.new(0, 74, 1, 0)
-	sendBtn.Position = UDim2.new(1, -74, 0, 0)
-	sendBtn.BackgroundColor3 = currentTabActiveBg
-	sendBtn.BackgroundTransparency = 0.15
-	sendBtn.Text = "KIRIM"
-	sendBtn.Font = Enum.Font.GothamBold
-	sendBtn.TextSize = 10
-	sendBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	sendBtn.ZIndex = 17
-	sendBtn.Parent = inputRow
-	getOrCreateCorner(sendBtn, UDim.new(0, 6))
-	applyReadableTextStyle(sendBtn)
-
-	local sendStroke = Instance.new("UIStroke")
-	sendStroke.Thickness = 1
-	sendStroke.Transparency = 0.35
-	sendStroke.Color = currentThemeColor
-	sendStroke.Parent = sendBtn
-	table.insert(themeStrokes, sendStroke)
-
-	local function readPlayerRlxPacket(plr)
-		if not plr or plr == L then return end
-		if plr:GetAttribute("RLXHubActive") ~= true then return end
-		local packet = plr:GetAttribute("RLXHubChatPacket")
-		if type(packet) ~= "string" or packet == "" then return end
-
-		local msgId, msgText = string.match(packet, "^([^|]+)|(.+)$")
-		if not msgId or not msgText then return end
-		appendChatMessage(plr.UserId, plr.DisplayName, plr.Name, msgText, tostring(plr.UserId) .. ":" .. msgId)
-	end
-
-	local function sendInternalRlxMessage(rawMsg)
-		if sendingLock then return end
-		sendingLock = true
-
-		local msg = sanitizeRlxText(rawMsg)
-		if msg == "" then
-			sendingLock = false
-			return
-		end
-
-		local msgId = tostring(os.clock()) .. "_" .. tostring(math.random(1000, 9999))
-		appendChatMessage(L.UserId, L.DisplayName, L.Name, msg, tostring(L.UserId) .. ":" .. msgId)
-		chatInputBox.Text = ""
-
-		pcall(function()
-			L:SetAttribute("RLXHubActive", true)
-			L:SetAttribute("RLXHubChatPacket", msgId .. "|" .. msg)
-		end)
-
-		task.delay(0.15, function()
-			sendingLock = false
-		end)
-	end
-
-	local function hookRlxPeer(plr)
-		if not plr or plr == L then return end
-		plr:GetAttributeChangedSignal("RLXHubActive"):Connect(function()
-			refreshChatHeader()
-			readPlayerRlxPacket(plr)
-		end)
-		plr:GetAttributeChangedSignal("RLXHubChatPacket"):Connect(function()
-			readPlayerRlxPacket(plr)
-		end)
-		readPlayerRlxPacket(plr)
-	end
-
-	pcall(function()
-		L:SetAttribute("RLXHubActive", true)
-	end)
-
-	for _, plr in ipairs(P:GetPlayers()) do
-		hookRlxPeer(plr)
-	end
-	P.PlayerAdded:Connect(function(plr)
-		hookRlxPeer(plr)
-		refreshChatHeader()
-	end)
-	P.PlayerRemoving:Connect(function()
-		task.defer(refreshChatHeader)
-	end)
-
-	task.spawn(function()
-		while task.wait(30) do
-			if not SG.Parent then break end
-			if (os.clock() - last24hResetClock) >= RESET_24H_SECONDS then
-				clearChatHistory24h()
-				appendChatMessage(L.UserId, L.DisplayName, L.Name, "Riwayat chat direset otomatis (siklus 24 jam).", "auto_reset_24h_" .. tostring(os.clock()))
-			else
-				refreshChatHeader()
-			end
-		end
-	end)
-
-	sendBtn.Activated:Connect(function()
-		Ck()
-		sendInternalRlxMessage(chatInputBox.Text)
-	end)
-
-	chatInputBox.FocusLost:Connect(function(enterPressed)
-		if enterPressed then
-			Ck()
-			sendInternalRlxMessage(chatInputBox.Text)
-		end
-	end)
-
-	appendChatMessage(L.UserId, L.DisplayName, L.Name, "Halo semua pengguna RLX HUB!", "welcome_self")
-end)
-
--- ====================================================================
--- 5..12. PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES
+-- 4..11. PLAYER, LIGHTING, CINEMATIC, VISUAL, PARTICLES, BG & BTN IMG, TOOLS, THEMES
 -- ====================================================================
 safeRun("CompleteFeatureTabs", function()
-	-- PLAYER
 	local _WS, _JP, Nc, aFling, infJumpActive, bhopActive = 16, 50, false, false, false, false
 	local function applyMovement()
 		local hum = L.Character and L.Character:FindFirstChildOfClass("Humanoid")
@@ -2015,7 +1438,6 @@ safeRun("CompleteFeatureTabs", function()
 	sBt(pP, "Infinite Jump: OFF", function(_, lbl) infJumpActive = not infJumpActive; lbl.Text = "<font color='rgb(255,255,255)'><b>Infinite Jump: " .. (infJumpActive and "ON" or "OFF") .. "</b></font>" end)
 	sBt(pP, "Auto Bunny Hop: OFF", function(_, lbl) bhopActive = not bhopActive; lbl.Text = "<font color='rgb(255,255,255)'><b>Auto Bunny Hop: " .. (bhopActive and "ON" or "OFF") .. "</b></font>" end)
 
-	-- LIGHTING
 	local timeConnection = nil
 	local function forceLockTime(targetClockTime)
 		if timeConnection then timeConnection:Disconnect(); timeConnection = nil end
@@ -2036,7 +1458,6 @@ safeRun("CompleteFeatureTabs", function()
 		ShowNotif("Lighting", "Fullbright Activated!")
 	end)
 
-	-- CINEMATIC
 	local cinActive, cinConn, cinSpeed, cinMode = false, nil, 1, "Orbit"
 	local function stopCinematic()
 		cinActive = false
@@ -2097,7 +1518,6 @@ safeRun("CompleteFeatureTabs", function()
 	sBt(cP, "PLAY CINEMATIC", playCinematic)
 	sBt(cP, "STOP CINEMATIC", stopCinematic)
 
-	-- VISUAL
 	local function resetVisuals()
 		for _, child in pairs(Ltg:GetChildren()) do
 			if string.find(child.Name, "RLX_") then pcall(function() child:Destroy() end) end
@@ -2147,7 +1567,6 @@ safeRun("CompleteFeatureTabs", function()
 	end)
 	sBt(vP, "Reset Visual (Semula)", resetVisuals)
 
-	-- PARTICLES + AUTO RESPAWN EMITTER
 	local charEmitter = nil
 	local flashOverlay = Instance.new("Frame", M)
 	flashOverlay.Name = "LightningFlashOverlay"
@@ -2279,9 +1698,8 @@ safeRun("CompleteFeatureTabs", function()
 		if norm == "" then ShowNotif("Particles", "Masukkan Particle ID dulu"); return end
 		currentParticleTextureId = norm
 		applyParticleStyle("Custom ID")
-	end)
+	end, 100)
 
-	-- BG & BTN IMG + SMOOTH LIVE PREVIEW
 	local autoPrevCard = Instance.new("Frame")
 	autoPrevCard.LayoutOrder = 0
 	autoPrevCard.Size = UDim2.new(0.95, 0, 0, 84)
@@ -2418,7 +1836,7 @@ safeRun("CompleteFeatureTabs", function()
 	end)
 
 	local customBgInput = Instance.new("TextBox")
-	customBgInput.LayoutOrder = 99
+	customBgInput.LayoutOrder = 98
 	customBgInput.Size = UDim2.new(0.95, 0, 0, 34)
 	customBgInput.BackgroundColor3 = Color3.fromRGB(10, 18, 14)
 	customBgInput.BackgroundTransparency = 0.18
@@ -2437,7 +1855,7 @@ safeRun("CompleteFeatureTabs", function()
 		local norm = normalizeAssetId(customBgInput.Text)
 		if norm ~= "" then
 			applyPreviewAsset(norm, true, nil)
-		else
+		elseif customBgInput.Text == "" then
 			autoPrevStatusLbl.Text = "LIVE PREVIEW: Menunggu ID valid"
 		end
 	end)
@@ -2445,12 +1863,11 @@ safeRun("CompleteFeatureTabs", function()
 		local norm = normalizeAssetId(customBgInput.Text)
 		if norm == "" then ShowNotif("Preview", "Masukkan Asset ID dulu"); return end
 		applyPreviewAsset(norm, true, "Applied " .. norm)
-	end)
+	end, 99)
 	sBt(uiImgP, "Clear Background", function()
 		customBgInput.Text = ""; applyPreviewAsset("", true, "Background Cleared")
-	end)
+	end, 100)
 
-	-- TOOLS
 	local antiAfkConn = nil
 	sBt(sToolsP, "Anti-AFK: OFF", function(_, lbl)
 		if not antiAfkConn then
@@ -2479,7 +1896,6 @@ safeRun("CompleteFeatureTabs", function()
 		else setFallMode("Snow"); lbl.Text = "<font color='rgb(255,255,255)'><b>Snow Particles: ON</b></font>" end
 	end)
 
-	-- THEMES
 	local THEME_PRESETS = {
 		{ name = "Emerald Luxury", main = Color3.fromRGB(0, 230, 118), active = Color3.fromRGB(16, 78, 48), hover = Color3.fromRGB(18, 62, 40) },
 		{ name = "Gold Executive", main = Color3.fromRGB(228, 185, 65), active = Color3.fromRGB(66, 52, 16), hover = Color3.fromRGB(54, 42, 14) },
@@ -2505,13 +1921,12 @@ safeRun("CompleteFeatureTabs", function()
 end)
 
 -- ====================================================================
--- URUTAN PASTI SEMUA TAB (INTERNAL CHAT SAJA, TANPA CHAT ROBLOX)
+-- URUTAN PASTI SEMUA TAB (TANPA TAB CHAT)
 -- ====================================================================
 safeRun("TabsInit", function()
 	cTb("HOME", "Home")
 	cTb("RULES", "Rules")
 	cTb("MAINSCRIP", "MainScrip")
-	cTb("CHAT", "Chat")
 	cTb("PLAYER", "Player")
 	cTb("LIGHTING", "Lighting")
 	cTb("CINEMATIC", "Cinematic")

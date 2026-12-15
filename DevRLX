@@ -66,7 +66,7 @@ local defaultFrameTransparency = frameTransparencyPct / 100
 
 local TAB_IMAGE_ASSET = "rbxassetid://78961022149265"
 local LEAF_PARTICLE_ASSET = "rbxassetid://5057182105"
-local LOVE_PARTICLE_ASSET = "rbxassetid://86448734575922"
+local LOVE_PARTICLE_ASSET = "rbxassetid://1084970835"
 local useTabImageBg = true
 
 local USER_BG_PRESETS = {
@@ -77,7 +77,7 @@ local USER_BG_PRESETS = {
 	{ name = "Live BG 5 • 97677438134992", id = "rbxassetid://97677438134992" },
 }
 
-local currentBgImage = USER_BG_PRESETS[1].id
+local currentBgImage = USER_BG_PRESETS[4].id
 local currentParticleTextureId = ""
 local activeParticleStyle = "SnowOnly"
 local isHubOpen = false
